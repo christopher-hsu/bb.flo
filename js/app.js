@@ -25,6 +25,7 @@ import {
   isStoragePersisted,
 } from './store.js';
 import {
+  milestoneLabels, milestoneTimeline, milestoneSheet,
   validDate, setupSheet, age, pregnancyCard, pregnancySummary, ttcCard, ttcHistory,
 } from './pregnancy.js';
 import { icons } from './icons.js';
@@ -954,6 +955,7 @@ function renderHistoryView() {
     ${analysis.settings.pregnancies.map(p => `<section class="card">
       <h2 class="card-title">Pregnancy tracking</h2>
       <p class="settings-row-desc">${formatFullDate(p.started)} – ${formatFullDate(p.ended)} · Logs saved in Calendar</p>
+      ${milestoneTimeline(p, analysis.logs, getTodayISO())}
     </section>`).join('')}
 
 
@@ -1509,10 +1511,11 @@ function openOnboardingModal() {
 }
 
 function closeModal() {
+  const closing = appState.modal;
   modalRoot.classList.remove('open');
   modalRoot.setAttribute('aria-hidden', 'true');
   setTimeout(() => {
-    if (!modalRoot.classList.contains('open')) {
+    if (appState.modal === closing && !modalRoot.classList.contains('open')) {
       appState.modal = null;
       modalRoot.innerHTML = '';
     }
@@ -1525,7 +1528,9 @@ function renderModal() {
     return;
   }
 
-  if (appState.modal.type === 'pregnancy') {
+  if (appState.modal.type === 'milestones') {
+    modalRoot.innerHTML = milestoneSheet(appState.data.settings.pregnancy);
+  } else if (appState.modal.type === 'pregnancy') {
     modalRoot.innerHTML = setupSheet(appState.analysis, appState.modal.positive);
   } else if (appState.modal.type === 'log') {
     const { date, draft, showTTC, startOffsetDays, customStartDate } = appState.modal;
@@ -1909,6 +1914,40 @@ async function handleAction(el) {
   const {settings, logs} = appState.data;
   const today = getTodayISO();
   switch (action) {
+    case 'edit-milestones':
+      appState.modal = {type: 'milestones'};
+      renderModal();
+      break;
+    case 'clear-milestone':
+      document.getElementById('milestone-' + el.dataset.key).value = '';
+      break;
+    case 'save-milestones': {
+      if (!settings.pregnancy || appState.modal?.type !== 'milestones') return;
+      const milestones = {};
+      const start = addDays(settings.pregnancy.due, -280);
+      for (const key of Object.keys(milestoneLabels)) {
+        const input = document.getElementById('milestone-' + key);
+        const date = input.value;
+        if (input.validity.badInput || (date && date !== settings.pregnancy.milestones?.[key] &&
+            (!validDate(date) || date < start || date > today))) {
+          document.getElementById('milestone-error').textContent =
+            `Choose a date from ${formatFullDate(start)} through today.`;
+          input.focus();
+          return;
+        }
+        if (date) milestones[key] = date;
+      }
+      settings.pregnancy.milestones = milestones;
+      await persist();
+      closeModal();
+      const panel = viewRoot.querySelector('.milestones');
+      const scrollTop = viewRoot.scrollTop;
+      panel.outerHTML = milestoneTimeline(settings.pregnancy, logs, today);
+      viewRoot.querySelector('.milestones').open = true;
+      viewRoot.scrollTop = scrollTop;
+      showToast('Milestones saved');
+      break;
+    }
     case 'pregnancy-setup':
       appState.modal = { type: 'pregnancy' };
       renderModal();
@@ -1924,6 +1963,7 @@ async function handleAction(el) {
         return;
       }
       settings.pregnancy = {
+        ...settings.pregnancy,
         lmp, due, confirmed: !!override, started: settings.pregnancy?.started || today,
         cycleStart: settings.pregnancy?.cycleStart || appState.analysis.currentCycle?.start || null,
       };
@@ -2318,7 +2358,11 @@ async function handleAction(el) {
         };
       } else {
         appState.data.logs = { ...appState.data.logs, ...payload.logs };
-        if (!settings.pregnancy && payload.settings.pregnancy) settings.pregnancy = payload.settings.pregnancy;
+        const incoming = payload.settings.pregnancy;
+        if (!settings.pregnancy) settings.pregnancy = incoming;
+        else if (incoming?.started === settings.pregnancy.started && incoming.due === settings.pregnancy.due) {
+          settings.pregnancy.milestones = {...incoming.milestones, ...settings.pregnancy.milestones};
+        }
         settings.pregnancies = [...settings.pregnancies, ...payload.settings.pregnancies.filter(
           p => !settings.pregnancies.some(old => old.started === p.started && old.ended === p.ended)
         )];

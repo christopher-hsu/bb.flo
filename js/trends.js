@@ -140,7 +140,7 @@ export function groupWeeks(start, dates, logs) {
   return [...weeks.values()].sort((a,b) => b.week-a.week);
 }
 
-export function pregnancyTrends(start, logs, dates, symptoms, today) {
+export function pregnancyTrends(start, logs, dates, symptoms, today, timeline = '') {
   const ordered = dates.slice().sort();
   const readings = ordered.map(d => [d,parseWeight(logs[d].weight)]);
   const missingUnit = readings.some(([d,w]) => logs[d].weight && !w);
@@ -180,6 +180,7 @@ export function pregnancyTrends(start, logs, dates, symptoms, today) {
   ${pressureChart(logs,bpDates,pressure)}
   ${weights}
   ${missingUnit ? '<div class="card settings-row-desc">Include lb or kg in each weight to show it on the chart.</div>' : ''}
+  ${timeline}
   ${list('Previous weeks',weeks)}
   ${notes(logs,ordered)}`;
 }

@@ -103,6 +103,72 @@ export function ttcHistory(analysis) {
   return tryingTrends(analysis, rows, dates, heading);
 }
 
+export const milestoneLabels = {
+  ultrasound: 'First ultrasound',
+  heartbeat: 'First heartbeat heard',
+  movement: 'First movement felt',
+};
+
+export function timelineEvents(p, logs, today) {
+  const start = addDays(p.due, -280);
+  const through = p.ended || today;
+  const events = [];
+  const positive = Object.keys(logs).filter(d => d >= start && d <= through &&
+    logs[d]?.pregnancyTest === 'positive').sort()[0];
+  if (positive) events.push({date:positive, label:'First positive test', source:'Daily log'});
+  for (const [key,label] of Object.entries(milestoneLabels)) {
+    const date = p.milestones?.[key];
+    if (validDate(date) && date <= through) events.push({date,label,source:'Saved'});
+  }
+  for (const [days,label] of [[98,'Second trimester'],[196,'Third trimester'],[280,'Due date']]) {
+    const date = addDays(start,days);
+    if (!p.ended || date <= through) events.push({date,label,source:'Estimated'});
+  }
+  return events.sort((a,b) => a.date.localeCompare(b.date));
+}
+
+export function milestoneTimeline(p, logs, today) {
+  const events = timelineEvents(p,logs,today);
+  if (p.ended && !events.length) return '';
+  return `<details class="trends milestones ${p.ended ? '' : 'card'}">
+    <summary>Pregnancy milestones</summary>
+    <ol>${events.map(({date,label,source}) => `
+      <li class="${date > today ? 'upcoming' : ''}">
+        <strong>${label}</strong>
+        <small><time datetime="${date}">${formatFullDate(date)}</time> · ${source}</small>
+      </li>`).join('')}
+    </ol>
+    ${p.ended ? '' : `<button class="btn btn-secondary btn-full" data-action="edit-milestones">Add or edit milestones</button>`}
+  </details>`;
+}
+
+export function milestoneSheet(p) {
+  return `<div class="modal-backdrop" data-action="close-modal"></div>
+    <div class="sheet" role="dialog" aria-modal="true" aria-label="Pregnancy milestones">
+      <div class="sheet-grabber"></div>
+      <div class="sheet-header"><h2 class="sheet-title">Pregnancy milestones</h2></div>
+      <div class="sheet-body">
+        <p class="settings-row-desc">Add only the dates you want to remember. Clear a date and save to remove it.</p>
+        ${Object.entries(milestoneLabels).map(([key,label]) => {
+          const saved = p.milestones?.[key];
+          return `<div>
+            <div class="split milestone-label">
+              <label for="milestone-${key}" class="settings-row-title">${label}</label>
+              <button class="card-action sage" aria-label="Clear ${label}" data-action="clear-milestone" data-key="${key}">Clear</button>
+            </div>
+            <input class="input-field" id="milestone-${key}" type="date" max="${getTodayISO()}" value="${validDate(saved) ? saved : ''}">
+          </div>`;
+        }).join('')}
+        <p class="settings-row-desc">Estimated dates follow your due date. The first positive test comes from your daily logs.</p>
+        <div id="milestone-error" role="alert" class="settings-row-desc"></div>
+      </div>
+      <div class="sheet-footer">
+        <button class="btn btn-secondary" data-action="close-modal">Cancel</button>
+        <button class="btn btn-sage" data-action="save-milestones">Save dates</button>
+      </div>
+    </div>`;
+}
+
 export function pregnancySummary(p, logs, math, symptoms) {
   const start = addDays(p.due, -280);
   const dates = Object.keys(logs).filter(d => {
@@ -117,7 +183,7 @@ export function pregnancySummary(p, logs, math, symptoms) {
         <button class="btn btn-sage" data-action="pregnancy-setup">Edit dates</button>` :
         `<span class="date-subtitle">${dates.length} ${dates.length === 1 ? 'day' : 'days'} logged since ${formatShortDate(start)}</span>`}
     </section>
-    ${math ? '' : pregnancyTrends(start, logs, dates, symptoms, getTodayISO())}
+    ${math ? '' : pregnancyTrends(start, logs, dates, symptoms, getTodayISO(), milestoneTimeline(p, logs, getTodayISO()))}
     ${math || !dates.length ? '' : `<details class="card trends"><summary>All daily entries</summary>${dates.map(d => {
       const e = logs[d];
       const details = [e.bp && e.bp + ' mmHg', e.vitamin && 'Prenatal vitamin', e.pregnancyTest && 'Test · ' + e.pregnancyTest,
