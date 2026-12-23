@@ -1345,7 +1345,7 @@ function openOnboardingModal() {
     draft: {
       mode: appState.data.settings.mode || 'track',
       lastPeriodStart: '',
-      postBirthControl: true,
+      postBirthControl: false,
       defaultCycleLength: appState.data.settings.defaultCycleLength || 28,
     },
   };
@@ -1902,7 +1902,7 @@ async function handleAction(el) {
       const dateInput = document.getElementById('onboard-last-period');
       const bcInput = document.getElementById('onboard-post-bc');
       const lastPeriodStart = dateInput ? dateInput.value : '';
-      const postBirthControl = bcInput ? bcInput.checked : true;
+      const postBirthControl = bcInput ? bcInput.checked : false;
 
       appState.data.settings.mode = appState.modal.draft.mode;
       appState.data.settings.postBirthControl = postBirthControl;

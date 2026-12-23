@@ -12,7 +12,7 @@ export const DEFAULT_SETTINGS = {
   defaultCycleLength: 28,
   defaultPeriodLength: 5,
   lutealLength: 14,
-  postBirthControl: true,
+  postBirthControl: false,
   tempUnit: 'F', // 'F' | 'C'
   onboarded: false,
   lastBackupAt: null,
