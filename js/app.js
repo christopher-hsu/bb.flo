@@ -524,7 +524,6 @@ function renderTodayView() {
           <span class="hero-eyebrow ${eyebrowClass}">${escapeHTML(eyebrow)}</span>
           <div class="hero-main ${mainCompact ? 'compact' : ''}">${escapeHTML(mainText)}</div>
           <div class="hero-sub">${escapeHTML(subText)}</div>
-          ${metaPill ? `<span class="hero-meta-pill ${metaClass}">${escapeHTML(metaPill)}</span>` : ''}
         </div>
       </div>
 
@@ -533,6 +532,7 @@ function renderTodayView() {
         ${secondaryActionBtn}
       </div>
       ${extraActionHTML}
+      ${metaPill ? `<span class="hero-meta-pill ${metaClass}">${escapeHTML(metaPill)}</span>` : ''}
 
       ${footnote ? `<div class="hero-footnote">${escapeHTML(footnote)}</div>` : ''}
       <button type="button" class="dive-link" data-action="go-math">

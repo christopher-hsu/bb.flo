@@ -309,7 +309,7 @@ button:active {
   flex-shrink: 0; /* Keep the ring and wrapped actions inside the scrolling view. */
   position: relative;
   border-radius: var(--radius-lg);
-  padding: 22px 20px 22px;
+  padding: 14px 14px 18px;
   background: var(--surface);
   border: 1px solid var(--border);
   box-shadow: var(--shadow-md);
@@ -345,8 +345,8 @@ button:active {
 
 .hero-ring-wrap {
   position: relative;
-  width: 244px;
-  height: 244px;
+  width: clamp(196px, 52vw, 212px);
+  aspect-ratio: 1;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -364,13 +364,13 @@ button:active {
 .hero-ring-center {
   position: relative;
   z-index: 2;
-  padding: 16px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 3px;
-  max-width: 185px;
+  max-width: 80%;
+  padding: 0;
 }
 
 .hero-eyebrow {
@@ -386,7 +386,7 @@ button:active {
 .hero-eyebrow.honey { color: #9F6930; }
 
 .hero-main {
-  font-size: 38px;
+  font-size: 34px;
   font-weight: 700;
   letter-spacing: -0.04em;
   line-height: 1.08;
@@ -394,7 +394,7 @@ button:active {
 }
 
 .hero-main.compact {
-  font-size: 29px;
+  font-size: 25px;
   line-height: 1.15;
 }
 
@@ -406,7 +406,8 @@ button:active {
 }
 
 .hero-meta-pill {
-  margin-top: 8px;
+  position: relative;
+  margin-top: 12px;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -443,6 +444,10 @@ button:active {
   margin-top: 12px;
   width: 100%;
   flex-wrap: wrap;
+}
+
+.hero-actions .btn {
+  padding-inline: 12px;
 }
 
 .btn {
