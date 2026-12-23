@@ -306,6 +306,7 @@ button:active {
 
 /* Hero Cycle Ring Card */
 .hero-card {
+  flex-shrink: 0; /* Keep the ring and wrapped actions inside the scrolling view. */
   position: relative;
   border-radius: var(--radius-lg);
   padding: 22px 20px 22px;
