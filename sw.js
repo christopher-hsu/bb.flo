@@ -3,7 +3,7 @@
  * Zero external requests; caches only local app shell assets.
  */
 
-const CACHE_NAME = 'bb-flo-v1.1.9';
+const CACHE_NAME = 'bb-flo-v1.1.10';
 const ASSETS = [
   './',
   './index.html',

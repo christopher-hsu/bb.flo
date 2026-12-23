@@ -6,7 +6,6 @@
 import {
   analyzeCycles,
   getDayInfo,
-  getPhaseInsight,
   buildDoctorSummary,
   buildCSV,
   buildSymptomPatterns,
@@ -499,7 +498,6 @@ function renderTodayView() {
     ? `Last saved ${daysSinceBackupRef} days ago · ${logCount} logged`
     : `${logCount} ${logCount === 1 ? 'day' : 'days'} logged on this device`;
 
-  const insight = getPhaseInsight(dayInfo, analysis);
 
   viewRoot.innerHTML = `
     <header class="top-header">
@@ -572,16 +570,6 @@ function renderTodayView() {
           ${isTTC ? `<button type="button" class="chip chip-quick" data-action="open-log" data-date="${selDate}" data-focus="ttc">${icons.plus()} LH / Test</button>` : ''}
         </div>
       `}
-    </section>
-
-    <section class="insight-card">
-      <div class="insight-icon ${isTTC || dayInfo.phase === 'fertile' || dayInfo.phase === 'ovulation' ? 'sage' : ''}">
-        ${isTTC || dayInfo.phase === 'fertile' || dayInfo.phase === 'ovulation' ? icons.leaf() : icons.sparkle()}
-      </div>
-      <div>
-        <h3 class="insight-title">${escapeHTML(insight.title)}</h3>
-        <p class="insight-text">${escapeHTML(insight.text)}</p>
-      </div>
     </section>
   `;
 }
