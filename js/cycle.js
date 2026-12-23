@@ -7,6 +7,10 @@ import { temperature, addDays, diffDays, clamp, formatShortDate } from './utils.
 
 export const PERIOD_FLOWS = new Set(['light', 'medium', 'heavy']);
 
+export const BIRTH_CONTROL_METHODS = [
+  'Pill', 'Hormonal IUD', 'Copper IUD', 'Implant', 'Injection', 'Patch', 'Ring', 'Other',
+];
+
 export const DEFAULT_SETTINGS = {
   pregnancy: null,
   pregnancies: [],
@@ -17,6 +21,8 @@ export const DEFAULT_SETTINGS = {
   lutealLength: 14,
   manualOverride: false, // true = use defaultCycleLength & defaultPeriodLength instead of rolling average
   postBirthControl: false,
+  birthControlStopped: null,
+  birthControlMethod: '',
   tempUnit: 'F', // 'F' | 'C'
   onboarded: false,
   lastBackupAt: null,
@@ -139,7 +145,9 @@ export function analyzeCycles(logs, settingsInput = {}, todayISO) {
   for (const c of cycles) {
     c.pregnancyGap = settings.pregnancies.some(p =>
       (c.start < p.ended || c.start === p.cycleStart) && (!c.end || c.end >= p.started));
-    if (c.pregnancyGap) c.excluded = true;
+    c.beforeStop = Boolean(settings.postBirthControl && settings.birthControlStopped &&
+      c.start < settings.birthControlStopped);
+    if (c.pregnancyGap || c.beforeStop) c.excluded = true;
   }
   const completedCycles = cycles.filter((c) => !c.isCurrent && c.cycleLength > 0);
   const includedCompleted = completedCycles.filter((c) => !c.excluded);
@@ -181,7 +189,7 @@ export function analyzeCycles(logs, settingsInput = {}, todayISO) {
 
   const lutealLength = clamp(Number(settings.lutealLength) || 14, 10, 17);
   const lastCycle = cycles[cycles.length - 1];
-  const currentCycle = settings.pregnancy || lastCycle?.pregnancyGap ? null : lastCycle || null;
+  const currentCycle = settings.pregnancy || lastCycle?.pregnancyGap || lastCycle?.beforeStop ? null : lastCycle || null;
 
   // Build map of quick lookups for past period days & predicted future cycles
   const actualPeriodDays = new Set();
@@ -239,7 +247,7 @@ export function analyzeCycles(logs, settingsInput = {}, todayISO) {
     // Past cycles estimated fertile/ovulation windows for calendar history
     for (let i = 0; i < completedCycles.length; i++) {
       const c = completedCycles[i];
-      if (c.pregnancyGap) continue;
+      if (c.pregnancyGap || c.beforeStop) continue;
       const ov = c.lhPeakDate
         ? addDays(c.lhPeakDate, 1)
         : addDays(addDays(c.start, c.cycleLength), -lutealLength);
@@ -260,6 +268,13 @@ export function analyzeCycles(logs, settingsInput = {}, todayISO) {
     : null;
   const nextPeriodStart =
     predictedPeriods.length > 0 ? predictedPeriods[0].start : null;
+  // Show observed variation only when an average drives this estimate.
+  // A manual length or LH-based estimate has a different anchor.
+  const periodStartRange = currentCycle && !manualOverride && !currentCycle.lhPeakDate &&
+    recentForCycleAvg.length >= 2 && cycleMin < cycleMax &&
+    cycleMin <= avgCycleLength && cycleMax >= avgCycleLength
+    ? { earliest: addDays(currentCycle.start, cycleMin), latest: addDays(currentCycle.start, cycleMax) }
+    : null;
   const daysUntilNextPeriod =
     nextPeriodStart !== null ? diffDays(todayISO, nextPeriodStart) : null;
   const currentFertile =
@@ -304,6 +319,7 @@ export function analyzeCycles(logs, settingsInput = {}, todayISO) {
     currentCycle,
     currentCycleDay,
     nextPeriodStart,
+    periodStartRange,
     daysUntilNextPeriod,
     currentFertile,
     daysUntilOvulation,
@@ -354,7 +370,7 @@ export function getDayInfo(dateISO, analysis) {
   let cycleStart = null;
   if (currentCycle && dateISO >= currentCycle.start) {
     const rawDiff = diffDays(currentCycle.start, dateISO);
-    if (dateISO >= (predictedPeriods[0]?.start || '9999-12-31')) {
+    if (dateISO > todayISO && dateISO >= (predictedPeriods[0]?.start || '9999-12-31')) {
       cycleDay = (rawDiff % avgCycleLength) + 1;
     } else {
       cycleDay = rawDiff + 1;
@@ -363,7 +379,7 @@ export function getDayInfo(dateISO, analysis) {
   } else if (analysis.cycles) {
     for (let i = analysis.cycles.length - 1; i >= 0; i--) {
       const c = analysis.cycles[i];
-      if (c.pregnancyGap && dateISO >= c.start) break;
+      if ((c.pregnancyGap || c.beforeStop) && dateISO >= c.start) break;
       if (dateISO >= c.start) {
         cycleDay = diffDays(c.start, dateISO) + 1;
         cycleStart = c.start;
@@ -481,7 +497,8 @@ export function buildDoctorSummary(analysis) {
   lines.push('bb.flo — Cycle Summary');
   lines.push('======================');
   if (settings.postBirthControl) {
-    lines.push('Context: Recently stopped birth control');
+    lines.push(['Recently stopped birth control', settings.birthControlMethod,
+      settings.birthControlStopped].filter(Boolean).join(' · '));
   }
   lines.push(`Mode: ${settings.mode === 'ttc' ? 'Trying to conceive' : 'Tracking cycle'}`);
   if (usingDefaults) {

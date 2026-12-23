@@ -1927,3 +1927,13 @@ button:active {
 .milestone-label button { padding: 10px 0 10px 10px; }
 .milestone-label + input { min-width: 0; max-width: 100%; }
 #milestone-error { color: var(--rose-deep); }
+
+.bc-fields {
+  padding: 12px;
+  background: var(--bg);
+  border-radius: var(--radius-sm);
+  margin-bottom: 10px;
+}
+.bc-fields p { margin: 0; }
+.bc-fields label { min-width: 0; }
+.bc-fields select { appearance: auto; }

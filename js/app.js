@@ -4,6 +4,7 @@
  */
 
 import {
+  BIRTH_CONTROL_METHODS,
   analyzeCycles,
   getDayInfo,
   buildDoctorSummary,
@@ -13,12 +14,14 @@ import {
 } from './cycle.js';
 import {
   APP_VERSION,
+  StorageWriteError,
   loadState,
   eraseAppData,
   saveState,
   cleanLogEntry,
   createBackupPayload,
   validateBackupJSON,
+  compareBackup,
   shareOrDownloadFile,
   getBackupFilename,
   requestPersistentStorage,
@@ -161,6 +164,11 @@ function ensureTryingDate() {
   if (settings.mode === 'ttc' && !settings.ttcStart) settings.ttcStart = getTodayISO();
 }
 
+function reportSaveError(error) {
+  if (!(error instanceof StorageWriteError)) throw error;
+  window.alert('bb.flo couldn’t save your changes on this device. Keep the app open and export a backup from Settings before closing it.');
+}
+
 async function persist() {
   ensureTryingDate();
   await saveState(appState.data);
@@ -250,6 +258,20 @@ function renderCycleRingSVG(analysis, dayInfo) {
 
 // ---------- View Renderers ----------
 
+function periodEstimate(analysis) {
+  const {currentCycle, nextPeriodStart, periodStartRange, includedCompletedCount: count} = analysis;
+  if (!currentCycle || !nextPeriodStart) return null;
+  const date = periodStartRange
+    ? formatShortDate(periodStartRange.earliest) + ' – ' + formatShortDate(periodStartRange.latest)
+    : 'Around ' + formatShortDate(nextPeriodStart);
+  const basis = currentCycle.lhPeakDate ? 'Based on your LH log'
+    : analysis.manualOverride ? 'Based on your manual cycle length'
+    : !count ? 'Early estimate · using the default cycle length'
+    : count === 1 ? 'Early estimate · one completed cycle'
+    : 'Based on ' + count + ' completed cycles';
+  return {date, basis};
+}
+
 function renderTodayView() {
   const analysis = appState.analysis;
   const { settings } = analysis;
@@ -259,6 +281,7 @@ function renderTodayView() {
   const selDate = appState.selectedDate || today;
   const dayInfo = getDayInfo(selDate, analysis);
   const headerInfo = formatDayHeader(selDate);
+  const estimate = periodEstimate(analysis);
 
   // Week strip centered around today (shows 4 days back, today, 2 days forward; shifts if user picks another date)
   const anchor = Math.abs(diffDays(today, selDate)) <= 3 ? today : selDate;
@@ -305,10 +328,11 @@ function renderTodayView() {
   let metaClass = '';
 
   if (!analysis.currentCycle) {
-    eyebrow = settings.pregnancies.length ? 'Cycle tracking' : 'Welcome';
+    eyebrow = settings.pregnancies.length || settings.postBirthControl ? 'Cycle tracking' : 'Welcome';
     mainText = 'Ready to begin';
     mainCompact = true;
-    subText = settings.pregnancies.length ? 'Log your next period when it starts' : 'Log your last period start date';
+    subText = settings.pregnancies.length || (settings.postBirthControl && settings.birthControlStopped)
+      ? 'Log your next period when it starts' : 'Log your last period start date';
     metaPill = '100% private · On this phone';
   } else if (dayInfo.isActualPeriod) {
     const periodMatch = analysis.periods.find((p) => dayInfo.date >= p.start && dayInfo.date <= p.end);
@@ -373,14 +397,31 @@ function renderTodayView() {
   } else {
     // Track Cycle Mode
     const dUntil = analysis.nextPeriodStart ? diffDays(dayInfo.date, analysis.nextPeriodStart) : null;
-    if (selDate === today && dUntil !== null && dUntil < 0) {
-      const lateDays = Math.abs(dUntil);
-      eyebrow = 'Period Expected';
-      eyebrowClass = 'honey';
-      mainText = `${lateDays}d late`;
-      subText = `Cycle Day ${dayInfo.cycleDay}`;
-      metaPill = `Est. ${formatShortDate(analysis.nextPeriodStart)}`;
-      metaClass = 'honey';
+    if (selDate === today && estimate) {
+      const days = analysis.currentCycleDay;
+      eyebrow = 'Cycle day';
+      mainText = String(days);
+      const until = diffDays(today, analysis.periodStartRange?.earliest || analysis.nextPeriodStart);
+      const through = diffDays(today, analysis.periodStartRange?.latest || analysis.nextPeriodStart);
+      if (until > 0 && dayInfo.isOvulation) {
+        eyebrow = 'Estimated';
+        mainText = 'Ovulation';
+        mainCompact = true;
+        subText = `Cycle Day ${days}`;
+      } else if (until > 0) {
+        eyebrow = 'Next period';
+        mainText = analysis.periodStartRange ? `${until}–${through} days` : `~${until} ${until === 1 ? 'day' : 'days'}`;
+        mainCompact = mainText.length > 7;
+        subText = `Cycle Day ${days}`;
+      } else {
+        subText = 'Near estimated start';
+      }
+      metaPill = 'Period start · ' + estimate.date;
+      metaClass = 'rose';
+      if (through < 0) {
+        subText = 'Past the estimate';
+        metaPill = 'Estimated start · ' + estimate.date;
+      }
     } else if (dayInfo.isPredictedPeriod) {
       eyebrow = 'Predicted';
       eyebrowClass = 'rose';
@@ -397,13 +438,6 @@ function renderTodayView() {
       subText = `Estimated · Day ${dayInfo.cycleDay}`;
       metaPill = dUntil !== null && dUntil > 0 ? `Next period in ${dUntil}d` : 'Fertile window';
       metaClass = 'honey';
-    } else if (selDate === today && dUntil !== null && dUntil >= 0) {
-      eyebrow = 'Next Period In';
-      mainText = dUntil === 0 ? 'Today' : `${dUntil} ${dUntil === 1 ? 'day' : 'days'}`;
-      mainCompact = dUntil === 0;
-      subText = `Cycle Day ${dayInfo.cycleDay}`;
-      metaPill = dayInfo.phase === 'fertile' ? 'Fertile window est.' : dayInfo.phaseLabel;
-      if (dayInfo.phase === 'fertile') metaClass = 'sage';
     } else {
       eyebrow = dayInfo.phaseLabel;
       eyebrowClass = dayInfo.phase === 'fertile' ? 'sage' : '';
@@ -428,8 +462,10 @@ function renderTodayView() {
           : '';
       footnote = `Avg ${analysis.avgCycleLength}d cycle${range} · ${analysis.includedCompletedCount} logged`;
     }
+    if (!isTTC && dayInfo.isFertile && !dayInfo.isOvulation && selDate === today) subText = 'Est. fertile window';
+    if (!isTTC && estimate) footnote = dayInfo.isActualPeriod ? 'Next start · ' + estimate.date + ' · ' + estimate.basis : estimate.basis;
     if (settings.postBirthControl) {
-      footnote += ' · Post-BC estimates vary';
+      footnote += ' · Timing can vary';
     }
   }
 
@@ -521,7 +557,7 @@ function renderTodayView() {
     ? 'Time for a quick backup?'
     : 'Save your first backup?';
   const backupBannerSub = settings.lastBackupAt
-    ? `Last saved ${daysSinceBackupRef} days ago · ${logCount} logged`
+    ? `Last exported ${daysSinceBackupRef} days ago · ${logCount} logged`
     : `${logCount} ${logCount === 1 ? 'day' : 'days'} logged on this device`;
 
 
@@ -607,6 +643,7 @@ function renderTodayView() {
 
 function renderCalendarView() {
   const analysis = appState.analysis;
+  const estimate = periodEstimate(analysis);
   const { calYear, calMonth } = appState;
   const today = getTodayISO();
   const selDate = appState.selectedDate || today;
@@ -733,10 +770,11 @@ function renderCalendarView() {
           <h2 class="card-title">Next 3 predicted periods</h2>
           <button type="button" class="card-action sage" data-action="go-math">See math</button>
         </div>
+        ${estimate && analysis.settings.mode === 'track' ? `<p class="settings-row-desc">Next estimated start · ${estimate.date}<br>${estimate.basis}. Shaded dates show estimated bleeding days.</p>` : ''}
         <div class="upcoming-list">
           ${analysis.predictedPeriods.slice(0, 3).map((p, idx) => {
             const away = diffDays(today, p.start);
-            const awayLabel = away < 0 ? `${Math.abs(away)}d late` : away === 0 ? 'Today' : `in ${away}d`;
+            const awayLabel = idx === 0 && analysis.settings.mode === 'track' ? 'Estimate' : away < 0 ? `${Math.abs(away)}d late` : away === 0 ? 'Today' : `in ${away}d`;
             const fw = analysis.fertileWindows.find((f) => f.start > addDays(p.start, -22) && f.end < p.start);
             const sub = idx === 0 && analysis.currentFertile
               ? `Est. ovulation ~${formatShortDate(analysis.currentFertile.ovulation)}`
@@ -759,7 +797,8 @@ function renderCalendarView() {
   `;
 }
 
-function renderHistoryChartSVG(cycles, avgCycleLength) {
+function renderHistoryChartSVG(analysis) {
+  const {cycles, avgCycleLength, cycleMin, cycleMax} = analysis;
   const completed = cycles.filter((c) => !c.isCurrent && !c.pregnancyGap && c.cycleLength > 0).slice(-8);
   if (completed.length === 0) return '';
 
@@ -771,8 +810,8 @@ function renderHistoryChartSVG(cycles, avgCycleLength) {
   const chartW = width - padLeft - 8;
   const chartH = height - padTop - padBottom;
 
-  const maxVal = Math.max(avgCycleLength + 6, ...completed.map((c) => c.cycleLength), 35);
-  const minVal = Math.max(0, Math.min(18, ...completed.map((c) => c.cycleLength)) - 2);
+  const maxVal = Math.max(cycleMax || 0, avgCycleLength + 6, ...completed.map((c) => c.cycleLength), 35);
+  const minVal = Math.max(0, Math.min(cycleMin || 18, 18, ...completed.map((c) => c.cycleLength)) - 2);
   const range = Math.max(10, maxVal - minVal);
   const yFor = (val) => padTop + chartH - ((val - minVal) / range) * chartH;
 
@@ -797,6 +836,7 @@ function renderHistoryChartSVG(cycles, avgCycleLength) {
   return `
     <div class="chart-wrap">
       <svg viewBox="0 0 ${width} ${height}" style="width: 100%; max-width: 420px; display: block;" role="img" aria-label="Cycle lengths chart">
+        ${cycleMax > cycleMin ? `<rect x="${padLeft}" y="${yFor(cycleMax)}" width="${chartW}" height="${yFor(cycleMin)-yFor(cycleMax)}" fill="var(--sage-soft)" rx="3"/>` : ''}
         <line x1="${padLeft}" x2="${width - 6}" y1="${avgY.toFixed(1)}" y2="${avgY.toFixed(1)}" stroke="#5C8E75" stroke-width="1.3" stroke-dasharray="4 4" />
         <text x="2" y="${(avgY + 3).toFixed(1)}" font-size="9.5" font-weight="600" fill="#3F6B55">${avgCycleLength}</text>
         ${bars}
@@ -833,7 +873,7 @@ function renderHistoryView() {
             : c.isPossibleOutlier
               ? 'outlier'
               : '';
-          const badgeText = c.pregnancyGap ? 'Paused' : c.isCurrent
+          const badgeText = c.beforeStop ? 'Earlier' : c.pregnancyGap ? 'Paused' : c.isCurrent
             ? `Day ${diffDays(c.start, getTodayISO()) + 1}`
             : `${c.cycleLength} days`;
           const dateRange = c.end
@@ -851,7 +891,7 @@ function renderHistoryView() {
                 </div>
                 <span class="cycle-badge ${badgeClass}">${escapeHTML(badgeText)}</span>
               </div>
-              ${c.pregnancyGap ? '<span class="date-subtitle">Pregnancy · excluded from averages</span>' : !c.isCurrent ? `
+              ${c.beforeStop ? '<span class="date-subtitle">Before stop date · excluded from averages</span>' : c.pregnancyGap ? '<span class="date-subtitle">Pregnancy · excluded from averages</span>' : !c.isCurrent ? `
                 <div class="cycle-item-footer">
                   <span>${c.excluded ? 'Excluded from average' : 'Included in average'}</span>
                   <button type="button" class="cycle-toggle-btn" data-action="toggle-exclude-cycle" data-start="${c.start}">
@@ -864,7 +904,7 @@ function renderHistoryView() {
         }).join('')}
       </div>`;
 
-  const chartHTML = renderHistoryChartSVG(cycles, avgCycleLength);
+  const chartHTML = renderHistoryChartSVG(analysis);
   const patterns = buildSymptomPatterns(analysis);
   const hasPatterns =
     patterns.topPeriodSymptoms.length > 0 ||
@@ -939,6 +979,11 @@ function renderHistoryView() {
       </div>
     </section>
 
+    ${analysis.settings.postBirthControl && (analysis.settings.birthControlStopped || analysis.settings.birthControlMethod) ? `
+      <div class="card settings-row-desc">
+        <strong>Stopped birth control</strong> · ${escapeHTML([analysis.settings.birthControlMethod,
+          analysis.settings.birthControlStopped && formatFullDate(analysis.settings.birthControlStopped)].filter(Boolean).join(' · '))}
+      </div>` : ''}
     ${chartHTML ? `
       <section class="card">
         <div class="card-header" style="margin-bottom: 4px;">
@@ -946,6 +991,8 @@ function renderHistoryView() {
           <span class="date-subtitle" style="color: var(--sage-deep);">--- avg</span>
         </div>
         ${chartHTML}
+        ${analysis.includedCompletedCount >= 2 ? `<p class="settings-row-desc">${analysis.cycleVariability ? `Green band · ${cycleMin}–${cycleMax} days. A ${analysis.cycleVariability}-day spread across ${analysis.includedCompletedCount} recent cycles.` : `Your last ${analysis.includedCompletedCount} included cycles were all ${cycleMin} days.`}</p>` : '<p class="settings-row-desc">Two completed cycles are needed to compare lengths.</p>'}
+        ${analysis.completedCycles.some(c => c.excluded) ? '<span class="settings-row-desc">Gray bars are excluded from averages.</span>' : ''}
       </section>
     ` : ''}
 
@@ -1003,7 +1050,7 @@ function renderMathView() {
   } else if (usingDefaults) {
     cycleEqHTML = `
       <div class="formula-box">
-        No completed cycles yet → using default:<br/>
+        No eligible completed cycles yet → using default:<br/>
         <span class="formula-result">${avgCycleLength} days</span> (editable in Settings)
       </div>
     `;
@@ -1031,7 +1078,7 @@ function renderMathView() {
   } else if (includedPeriodsForAvg.length === 0) {
     periodEqHTML = `
       <div class="formula-box">
-        No logged periods yet → using default:<br/>
+        No eligible finished periods yet → using default:<br/>
         <span class="formula-result">${avgPeriodLength} days</span>
       </div>
     `;
@@ -1129,6 +1176,7 @@ function renderMathView() {
         <h2 class="formula-title">Average cycle length</h2>
       </div>
       ${cycleEqHTML}
+      ${settings.postBirthControl && settings.birthControlStopped ? `<p class="formula-explain">Averages include only cycles and periods starting on or after ${formatFullDate(settings.birthControlStopped)}.</p>` : ''}
       <p class="formula-explain">
         Rolling average of up to your last <strong>6 completed, non-excluded cycles</strong> (rounded, clamped 18–60d). Cycles under 21d or over 45d are flagged as unusual so you can exclude outliers in History${excludedCount > 0 ? ` — currently excluding ${excludedCount}` : ''}.
       </p>
@@ -1149,6 +1197,9 @@ function renderMathView() {
         <h2 class="formula-title">Next predicted period</h2>
       </div>
       ${nextPeriodEqHTML}
+      ${periodEstimate(analysis) ? `<p class="formula-explain"><strong>${periodEstimate(analysis).date}</strong> · ${periodEstimate(analysis).basis}.
+        ${analysis.periodStartRange ? 'The range adds your shortest and longest recent cycle lengths to the first day of this cycle.' : 'One date is shown when there is no observed range or a manual setting or LH test determines the estimate.'}
+        Your period can start outside the estimate. Don’t use these dates as contraception.</p>` : ''}
       <p class="formula-explain">Normally counts forward from Day 1 by your average cycle length. If you log a <strong>Positive/Peak LH test</strong>, it dynamically adjusts from that ovulation estimate instead.</p>
     </article>
 
@@ -1211,8 +1262,8 @@ function renderSettingsView() {
   const isTTC = !pregnancy && settings.mode === 'ttc';
   const logCount = Object.keys(appState.data.logs).length;
   const lastBackupText = settings.lastBackupAt
-    ? `Last backup: ${new Date(settings.lastBackupAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`
-    : 'No backup saved yet';
+    ? `Last export: ${new Date(settings.lastBackupAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`
+    : 'No backup exported yet';
 
   const hasLoggedCycles = analysis.includedCompletedCount > 0;
   const hasLoggedPeriods = analysis.includedPeriodsForAvg.length > 0;
@@ -1258,16 +1309,16 @@ function renderSettingsView() {
       <p class="settings-row-desc" style="margin: 10px 2px 0;">
         ${isTTC
           ? 'Highlights fertile window, ovulation countdown, DPO, and unlocks LH tests, pregnancy tests & BBT in your daily log.'
-          : 'Focuses on cycle day, next period countdown, spotting vs. flow, discharge, intimacy, and symptoms.'}
+          : 'Focuses on cycle day, next period estimate, spotting vs. flow, discharge, intimacy, and symptoms.'}
       </p>
     </section>
 
-    <section class="card settings-btn-stack">
-      ${isTTC ? `<label class="settings-row-title">Trying since
+    ${isTTC ? `<section class="card settings-btn-stack">
+      <label class="settings-row-title">Trying since
         <input class="input-field" type="date" data-action="trying-since" max="${getTodayISO()}" value="${settings.ttcStart || getTodayISO()}">
-      </label><p class="settings-row-desc">Used for your TTC history. Adjust this if you started earlier.</p>` : ''}
+      </label><p class="settings-row-desc">Used for your TTC history. Adjust this if you started earlier.</p>
       <button class="btn btn-sage" data-action="pregnancy-setup">Set up pregnancy tracking</button>
-    </section>
+    </section>` : ''}
     <div class="settings-group-label">Cycle Preferences</div>
     <section class="card">
       <div class="settings-row">
@@ -1317,17 +1368,30 @@ function renderSettingsView() {
       <div class="settings-row">
         <div class="settings-row-info">
           <span class="settings-row-title">Recently off birth control</span>
-          <span class="settings-row-desc">First 3–6 cycles off BC · Notes only</span>
+          <span class="settings-row-desc">Add a stop date to start a new baseline</span>
         </div>
         <label class="switch">
-          <input type="checkbox" data-action="toggle-setting" data-key="postBirthControl" ${settings.postBirthControl ? 'checked' : ''} />
+          <input type="checkbox" data-action="toggle-setting" aria-label="Recently off birth control" data-key="postBirthControl" ${settings.postBirthControl ? 'checked' : ''} />
           <span class="switch-slider"></span>
         </label>
       </div>
+      ${settings.postBirthControl ? `
+        <div class="settings-btn-stack bc-fields">
+          <label class="settings-row-title">Date stopped (optional)
+            <input class="input-field" type="date" data-action="bc-date" max="${getTodayISO()}" value="${settings.birthControlStopped || ''}">
+          </label>
+          <label class="settings-row-title">Method (optional)
+            <select class="input-field" data-action="bc-method">
+              <option value="">Not specified</option>
+              ${BIRTH_CONTROL_METHODS.map(m => `<option ${settings.birthControlMethod === m ? 'selected' : ''}>${m}</option>`).join('')}
+            </select>
+          </label>
+          <p class="settings-row-desc">With a stop date, averages use only cycles and periods that started on or after it. Earlier logs stay in History. Turn this off to include them again. The method is for your records.</p>
+        </div>` : ''}
       ${suggestTurnOffPostBC ? `
         <div class="phase-row" style="background: var(--sage-soft); margin: 4px 0 8px;">
           <span class="phase-row-rule" style="color: var(--sage-deep); text-align: left;">
-            ${analysis.includedCompletedCount} cycles logged — looks settled!
+            ${analysis.includedCompletedCount} cycles logged. You can keep this setting as long as it helps.
           </span>
           <button type="button" class="btn btn-outline btn-sm" style="min-height: 30px; padding: 4px 10px; font-size: 12px;" data-action="turn-off-post-bc">Turn off</button>
         </div>
@@ -1384,6 +1448,9 @@ function renderSettingsView() {
         <button type="button" class="btn btn-primary btn-full" data-action="backup-json">
           ${icons.upload()} Back Up to Files (JSON)
         </button>
+        <button type="button" class="btn btn-outline btn-full" data-action="check-backup">
+          ${icons.check()} Check a backup
+        </button>
         <button type="button" class="btn btn-outline btn-full" data-action="trigger-restore">
           ${icons.download()} Restore from File
         </button>
@@ -1393,7 +1460,7 @@ function renderSettingsView() {
       </div>
       <p class="settings-row-desc" style="margin: 10px 2px 0;">
         On iPhone, "Back Up to Files" opens the Share menu — tap <strong>Save to Files</strong> to store it on your iPhone or in iCloud Drive.<br/>
-        <strong>Tip:</strong> Create a <strong>bbflo backups</strong> folder once (no dot, so iPhone doesn’t warn about an extension), then set <strong>··· → Sort By → Date</strong> in Files so the newest backup stays at the top.
+        <strong>Check a backup</strong> compares a saved file with this device without changing anything. The export date alone can’t confirm a file was saved.
       </p>
     </section>
 
@@ -1775,31 +1842,48 @@ function renderModal() {
     `;
   } else if (appState.modal.type === 'restore') {
     const { payload } = appState.modal;
+    const checking = appState.modal.checkOnly;
+    const title = checking ? 'Backup check' : 'Restore backup';
+    const comparison = compareBackup(payload, appState.data);
+    const {first, last, missing, extra, different, settingsMatch} = comparison;
+    const sameLogs = !(missing || extra || different);
     const exportDate = payload.exportedAt
       ? new Date(payload.exportedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
       : 'Unknown date';
 
     modalRoot.innerHTML = `
       <div class="modal-backdrop" data-action="close-modal"></div>
-      <div class="sheet" role="dialog" aria-modal="true" aria-label="Restore backup">
+      <div class="sheet" role="dialog" aria-modal="true" aria-label="${title}">
         <div class="sheet-grabber"></div>
         <div class="sheet-header">
           <div style="width:36px;"></div>
           <div class="sheet-title-group">
-            <h2 class="sheet-title">Restore backup</h2>
+            <h2 class="sheet-title">${title}</h2>
             <span class="sheet-subtitle">${escapeHTML(exportDate)}</span>
           </div>
           <button type="button" class="icon-btn ghost" data-action="close-modal" aria-label="Close">${icons.close()}</button>
         </div>
         <div class="sheet-body">
           <p style="margin:0; font-size:14.5px; color: var(--text-secondary);">
-            Found <strong>${payload.logCount} logged ${payload.logCount === 1 ? 'day' : 'days'}</strong> in this backup file.${payload.settings.pregnancy ? ' Includes pregnancy tracking and your due date.' : ''} How would you like to restore it?
+            <strong>${payload.logCount} logged ${payload.logCount === 1 ? 'day' : 'days'}</strong>
+            ${first ? ` · ${formatFullDate(first)} – ${formatFullDate(last)}` : ''}
+            ${payload.settings.pregnancy ? ' · Pregnancy tracking' : ''}
           </p>
-          <div class="settings-btn-stack">
-            <button type="button" class="btn btn-primary btn-full" data-action="confirm-restore" data-mode="merge">Merge with current data</button>
-            <button type="button" class="btn btn-danger-soft btn-full" data-action="confirm-restore" data-mode="replace">Replace all current data</button>
-            <button type="button" class="btn btn-secondary btn-full" data-action="close-modal">Cancel</button>
+          <div class="settings-row-desc">
+            ${sameLogs ? 'All logs match this device.' : `Only on this device · ${missing}<br>Only in the file · ${extra}<br>Days with different entries · ${different}`}
+            <br>${settingsMatch ? 'Settings match.' : 'Settings differ.'}
           </div>
+          ${checking ? `
+            <p class="settings-row-desc">bb.flo can read this backup. Nothing was changed.</p>
+            <button class="btn btn-sage btn-full" data-action="close-modal">Done</button>
+          ` : `
+            <p class="settings-row-desc">Merge keeps other days and uses the file’s entries on matching dates. Replace removes your current logs and settings and loads the file.</p>
+            <div class="settings-btn-stack">
+              <button type="button" class="btn btn-primary btn-full" data-action="confirm-restore" data-mode="merge">Merge with current data</button>
+              <button type="button" class="btn btn-danger-soft btn-full" data-action="confirm-restore" data-mode="replace">Replace all current data</button>
+              <button type="button" class="btn btn-secondary btn-full" data-action="close-modal">Cancel</button>
+            </div>
+          `}
         </div>
       </div>
     `;
@@ -1854,8 +1938,8 @@ async function handleBackupJSON() {
   renderActiveView();
   showToast(
     result.method === 'share'
-      ? 'Backup ready — tap Save to Files'
-      : 'Backup file downloaded'
+      ? 'Backup shared · Check Files to confirm'
+      : 'Download requested · Check Files to confirm'
   );
 }
 
@@ -1898,7 +1982,7 @@ async function handleCopySummary() {
 
 function shouldOfferPregnancy(date, entry) {
   const {settings, logs} = appState.data;
-  return !settings.pregnancy && date <= getTodayISO() &&
+  return settings.mode === 'ttc' && !settings.pregnancy && date <= getTodayISO() &&
     entry?.pregnancyTest === 'positive' && logs[date]?.pregnancyTest !== 'positive';
 }
 
@@ -2341,15 +2425,21 @@ async function handleAction(el) {
       await persist();
       renderTodayView();
       break;
+    case 'check-backup':
     case 'trigger-restore':
+      restoreInput.dataset.checkOnly = String(action === 'check-backup');
       restoreInput.value = '';
       restoreInput.click();
       break;
     case 'confirm-restore': {
-      if (!appState.modal || appState.modal.type !== 'restore') return;
+      if (!appState.modal || appState.modal.type !== 'restore' || appState.modal.checkOnly) return;
       const mode = el.getAttribute('data-mode');
       const { payload } = appState.modal;
+      const {missing, different, settingsMatch} = compareBackup(payload, appState.data);
+      const previous = { logs: appState.data.logs, settings: {...settings} };
       if (mode === 'replace') {
+        if ((missing || different || (!settingsMatch && (Object.keys(logs).length || settings.pregnancy || settings.pregnancies.length || settings.birthControlStopped))) &&
+            !window.confirm('Replace all logs and settings on this device? Anything missing from the backup will be lost.')) return;
         appState.data.logs = { ...payload.logs };
         appState.data.settings = {
           ...appState.data.settings,
@@ -2357,11 +2447,12 @@ async function handleAction(el) {
           onboarded: true,
         };
       } else {
+        if (different && !window.confirm(`Use the backup’s entries for ${different} conflicting ${different === 1 ? 'day' : 'days'}? This overwrites those entries here.`)) return;
         appState.data.logs = { ...appState.data.logs, ...payload.logs };
         const incoming = payload.settings.pregnancy;
         if (!settings.pregnancy) settings.pregnancy = incoming;
         else if (incoming?.started === settings.pregnancy.started && incoming.due === settings.pregnancy.due) {
-          settings.pregnancy.milestones = {...incoming.milestones, ...settings.pregnancy.milestones};
+          settings.pregnancy = {...settings.pregnancy, milestones:{...incoming.milestones, ...settings.pregnancy.milestones}};
         }
         settings.pregnancies = [...settings.pregnancies, ...payload.settings.pregnancies.filter(
           p => !settings.pregnancies.some(old => old.started === p.started && old.ended === p.ended)
@@ -2369,7 +2460,14 @@ async function handleAction(el) {
         if (!settings.ttcStart) settings.ttcStart = payload.settings.ttcStart;
         appState.data.settings.onboarded = true;
       }
-      await persist();
+      try {
+        await persist();
+      } catch (error) {
+        appState.data = previous;
+        if (!(error instanceof StorageWriteError)) throw error;
+        window.alert('Restore failed. Your original logs are still here. Check your device storage and try again.');
+        return;
+      }
       closeModal();
       renderActiveView();
       showToast(`Restored ${payload.logCount} days`);
@@ -2414,16 +2512,31 @@ document.addEventListener('click', (e) => {
 
   const actionEl = e.target.closest('[data-action]');
   if (actionEl && actionEl.tagName !== 'INPUT') {
-    handleAction(actionEl);
+    handleAction(actionEl).catch(reportSaveError);
   }
 });
 
-document.addEventListener('change', async (e) => {
+async function handleSettingChange(e) {
   const target = e.target;
   if (target.getAttribute('data-action') === 'trend-range') {
     for (const graph of target.closest('.trends').querySelectorAll('[data-range]')) {
       graph.hidden = graph.dataset.range !== target.value;
     }
+    return;
+  }
+  if (target.dataset.action === 'bc-date' || target.dataset.action === 'bc-method') {
+    if (target.dataset.action === 'bc-date') {
+      if (!target.validity.valid || (target.value && (!validDate(target.value) || target.value > getTodayISO()))) {
+        showToast('Choose today or an earlier date');
+        renderActiveView();
+        return;
+      }
+      appState.data.settings.birthControlStopped = target.value || null;
+    } else {
+      appState.data.settings.birthControlMethod = target.value;
+    }
+    await persist();
+    renderActiveView();
     return;
   }
   if (target.getAttribute('data-action') === 'trying-since') {
@@ -2442,7 +2555,8 @@ document.addEventListener('change', async (e) => {
     await persist();
     renderActiveView();
   }
-});
+}
+document.addEventListener('change', e => handleSettingChange(e).catch(reportSaveError));
 
 restoreInput.addEventListener('change', async () => {
   const file = restoreInput.files?.[0];
@@ -2451,10 +2565,10 @@ restoreInput.addEventListener('change', async () => {
     const text = await file.text();
     const res = validateBackupJSON(text);
     if (!res.ok) {
-      showToast(res.error);
+      window.alert(res.error);
       return;
     }
-    appState.modal = { type: 'restore', payload: res.payload };
+    appState.modal = { type: 'restore', payload: res.payload, checkOnly: restoreInput.dataset.checkOnly === 'true' };
     renderModal();
   } catch {
     showToast('Could not read backup file');
@@ -2507,11 +2621,11 @@ async function init() {
   appState.data = await loadState();
   if (appState.data.settings.mode === 'ttc' && !appState.data.settings.ttcStart) {
     ensureTryingDate();
-    await saveState(appState.data);
+    await saveState(appState.data).catch(reportSaveError);
   }
   if (!appState.data.settings.backupClockStartAt) {
     appState.data.settings.backupClockStartAt = new Date().toISOString();
-    saveState(appState.data).catch(() => {});
+    saveState(appState.data).catch(reportSaveError);
   }
   recompute();
   renderActiveView();

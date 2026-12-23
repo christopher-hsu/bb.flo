@@ -4,7 +4,7 @@
  */
 
 import { validDate, validRecord } from './pregnancy.js';
-import { DEFAULT_SETTINGS } from './cycle.js';
+import { BIRTH_CONTROL_METHODS, DEFAULT_SETTINGS } from './cycle.js';
 import { getTodayISO, validPressure } from './utils.js';
 
 const DB_NAME = 'bb_flo_db';
@@ -13,7 +13,7 @@ const STORE_NAME = 'kv';
 const STATE_KEY = 'bb_flo_state';
 const LS_FALLBACK_KEY = 'bb_flo_state_v1';
 
-export const APP_VERSION = '1.4.0';
+export const APP_VERSION = '1.5.0';
 export const BACKUP_SCHEMA_VERSION = 1;
 
 function defaultState() {
@@ -24,6 +24,7 @@ function defaultState() {
 }
 
 let dbPromise = null;
+let lastRevision = 0;
 
 function openDB() {
   if (dbPromise) return dbPromise;
@@ -83,43 +84,46 @@ function normalizeState(raw) {
   if (!validRecord(settings.pregnancy) || settings.pregnancy.ended) settings.pregnancy = null;
   settings.pregnancies = Array.isArray(settings.pregnancies)
     ? settings.pregnancies.filter(p => validRecord(p) && p.ended) : [];
+  if (!validDate(settings.birthControlStopped)) settings.birthControlStopped = null;
+  if (!BIRTH_CONTROL_METHODS.includes(settings.birthControlMethod)) settings.birthControlMethod = '';
   if (!validDate(settings.ttcStart)) settings.ttcStart = null;
   const logs = raw.logs && typeof raw.logs === 'object' ? { ...raw.logs } : {};
   return { logs, settings };
 }
 
+// Keep the two local copies ordered even if a reload interrupts an IndexedDB write.
+// Legacy copies have no revision, so IndexedDB still wins a tie.
+export function newestState(primary, mirror) {
+  const revision = copy => Number.isSafeInteger(copy?.revision) ? copy.revision : 0;
+  if (!mirror?.logs || !mirror?.settings) return primary;
+  return !primary || revision(mirror) > revision(primary) ? mirror : primary;
+}
+
 export async function loadState() {
   const db = await openDB();
+  let primary = null;
   if (db) {
-    const idbData = await new Promise((resolve) => {
+    primary = await new Promise((resolve) => {
       try {
         const tx = db.transaction(STORE_NAME, 'readonly');
         const req = tx.objectStore(STORE_NAME).get(STATE_KEY);
         req.onsuccess = () => resolve(req.result || null);
-        req.onerror = () => resolve(null);
+        req.onerror = tx.onabort = () => resolve(null);
       } catch {
         resolve(null);
       }
     });
-    if (idbData) {
-      return normalizeState(idbData);
-    }
   }
-
-  // Fallback to localStorage (also migrates if present)
+  let mirror;
   try {
-    const lsRaw = localStorage.getItem(LS_FALLBACK_KEY);
-    if (lsRaw) {
-      const parsed = JSON.parse(lsRaw);
-      const state = normalizeState(parsed);
-      await saveState(state);
-      return state;
-    }
+    mirror = JSON.parse(localStorage.getItem(LS_FALLBACK_KEY));
   } catch {
-    // Ignore corrupt localStorage
+    // A blocked or unreadable mirror must not mask the main copy.
   }
-
-  return defaultState();
+  const latest = newestState(primary, mirror);
+  if (!latest) return defaultState();
+  if (Number.isSafeInteger(latest.revision)) lastRevision = latest.revision;
+  return normalizeState(latest);
 }
 
 // Remove only bb.flo's two copies. A reload then follows the first-run setup path.
@@ -137,30 +141,34 @@ export async function eraseAppData() {
   });
 }
 
+export class StorageWriteError extends Error {}
+
 export async function saveState(state) {
   const clean = normalizeState(state);
+  lastRevision = Math.max(Date.now(), lastRevision + 1);
+  const snapshot = {...clean, revision:lastRevision};
+  let mirrored = false;
 
   // Mirror compact copy to localStorage as extra safety net
   try {
-    localStorage.setItem(LS_FALLBACK_KEY, JSON.stringify(clean));
+    localStorage.setItem(LS_FALLBACK_KEY, JSON.stringify(snapshot));
+    mirrored = true;
   } catch {
     // Quota or private browsing
   }
 
   const db = await openDB();
-  if (db) {
-    await new Promise((resolve) => {
-      try {
-        const tx = db.transaction(STORE_NAME, 'readwrite');
-        tx.objectStore(STORE_NAME).put(clean, STATE_KEY);
-        tx.oncomplete = () => resolve(true);
-        tx.onerror = () => resolve(false);
-      } catch {
-        resolve(false);
-      }
-    });
-  }
-
+  const stored = db && await new Promise((resolve) => {
+    try {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.objectStore(STORE_NAME).put(snapshot, STATE_KEY);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = tx.onabort = () => resolve(false);
+    } catch {
+      resolve(false);
+    }
+  });
+  if (!mirrored && !stored) throw new StorageWriteError();
   return clean;
 }
 
@@ -206,6 +214,24 @@ export function createBackupPayload(state) {
   };
 }
 
+// Compare the readable contents, ignoring file order and export/reminder times.
+export function compareBackup(payload, current) {
+  const canonical = value => JSON.stringify(value, (k,v) =>
+    v && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(Object.keys(v).sort().map(key => [key,v[key]])) : v);
+  const preferences = settings => {
+    const {lastBackupAt, backupClockStartAt, backupBannerDismissedAt, ...rest} = settings;
+    return rest;
+  };
+  const dates = Object.keys(payload.logs).sort();
+  const overlap = dates.filter(d => current.logs[d]);
+  const different = overlap.filter(d => canonical(payload.logs[d]) !== canonical(current.logs[d])).length;
+  const missing = Object.keys(current.logs).length - overlap.length;
+  const extra = dates.length - overlap.length;
+  const settingsMatch = canonical(preferences(payload.settings)) === canonical(preferences(current.settings));
+  return {first:dates[0], last:dates.at(-1), different, missing, extra, settingsMatch};
+}
+
 export function validateBackupJSON(text) {
   let data;
   try {
@@ -218,24 +244,35 @@ export function validateBackupJSON(text) {
     return { ok: false, error: 'Backup file format was not recognized.' };
   }
 
+  if (data.app !== 'bb.flo' || (data.schemaVersion != null && data.schemaVersion !== BACKUP_SCHEMA_VERSION)) {
+    return { ok:false, error:'Choose a supported bb.flo JSON backup.' };
+  }
   const rawLogs = data.logs;
   if (!rawLogs || typeof rawLogs !== 'object' || Array.isArray(rawLogs)) {
     return { ok: false, error: 'No cycle log entries were found in this file.' };
   }
 
-  const datePattern = /^\d{4}-\d{2}-\d{2}$/;
   const validLogs = {};
   for (const [key, val] of Object.entries(rawLogs)) {
-    if (!datePattern.test(key)) continue;
     const cleaned = cleanLogEntry(val);
-    if (cleaned) validLogs[key] = cleaned;
+    if (!validDate(key) || !cleaned || Object.keys(val).some(field => !Object.hasOwn(cleaned,field)) ||
+        ['flow','mucus','intimacy','lhTest','pregnancyTest'].some(k => val[k] != null && typeof val[k] !== 'string') ||
+        ['symptoms','moods'].some(k => val[k] && !val[k].every(v => typeof v === 'string'))) {
+      return { ok:false, error:'A log entry is unreadable. Try another backup. No data changed.' };
+    }
+    validLogs[key] = cleaned;
   }
 
-  const validSettings =
-    data.settings && typeof data.settings === 'object' ? data.settings : {};
-
-  if (validSettings.pregnancy && !validRecord(validSettings.pregnancy)) {
-    return { ok: false, error: 'Please check the pregnancy dates in this backup.' };
+  const validSettings = data.settings;
+  if (!validSettings || typeof validSettings !== 'object' || Array.isArray(validSettings) ||
+      (validSettings.birthControlStopped && !validDate(validSettings.birthControlStopped)) ||
+      (validSettings.ttcStart && !validDate(validSettings.ttcStart)) ||
+      (validSettings.pregnancy && (!validRecord(validSettings.pregnancy) || validSettings.pregnancy.ended)) ||
+      (validSettings.pregnancies && (!Array.isArray(validSettings.pregnancies) ||
+        validSettings.pregnancies.some(p => !validRecord(p) || !p.ended))) ||
+      ['defaultCycleLength','defaultPeriodLength','lutealLength'].some(k =>
+        k in validSettings && !Number.isFinite(validSettings[k]))) {
+    return { ok:false, error:'Some settings are unreadable. Try another backup. No data changed.' };
   }
   return {
     ok: true,
