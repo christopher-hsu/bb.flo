@@ -17,6 +17,8 @@ export const DEFAULT_SETTINGS = {
   onboarded: false,
   lastBackupAt: null,
   backupBannerDismissedAt: null,
+  backupClockStartAt: null,
+  backupReminderDays: 14, // 0 = off, 14 = every 2 weeks, 30 = monthly
   excludedCycleStarts: [],
 };
 

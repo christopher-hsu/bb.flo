@@ -1028,6 +1028,12 @@ button:active {
   min-width: 96px;
 }
 
+.segmented.three {
+  width: auto;
+  grid-template-columns: repeat(3, 1fr);
+  min-width: 162px;
+}
+
 .seg-btn {
   padding: 9px 10px;
   border-radius: 10px;

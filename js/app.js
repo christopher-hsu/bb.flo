@@ -448,15 +448,28 @@ function renderTodayView() {
     snapshotPills.push(`<span class="chip">${escapeHTML(labelFor(MOOD_OPTIONS, m))}</span>`);
   });
 
-  // Backup reminder banner (shows if >= 7 logs and no backup in 30 days, unless dismissed in last 7 days)
+  // Backup reminder banner (default: every 2 weeks; configurable in Settings: Off / 2 wks / 1 mo)
   const logCount = Object.keys(appState.data.logs).length;
-  const daysSinceBackup = settings.lastBackupAt
-    ? Math.floor((Date.now() - new Date(settings.lastBackupAt).getTime()) / 86400000)
-    : 999;
+  const reminderDays =
+    settings.backupReminderDays === undefined ? 14 : Number(settings.backupReminderDays);
+  const backupRefISO = settings.lastBackupAt || settings.backupClockStartAt;
+  const daysSinceBackupRef = backupRefISO
+    ? Math.floor((Date.now() - new Date(backupRefISO).getTime()) / 86400000)
+    : 0;
   const daysSinceDismiss = settings.backupBannerDismissedAt
     ? Math.floor((Date.now() - new Date(settings.backupBannerDismissedAt).getTime()) / 86400000)
     : 999;
-  const showBackupBanner = logCount >= 7 && daysSinceBackup >= 30 && daysSinceDismiss >= 7;
+  const showBackupBanner =
+    reminderDays > 0 &&
+    logCount >= 1 &&
+    daysSinceBackupRef >= reminderDays &&
+    daysSinceDismiss >= 7;
+  const backupBannerTitle = settings.lastBackupAt
+    ? 'Time for a quick backup?'
+    : 'Save your first backup?';
+  const backupBannerSub = settings.lastBackupAt
+    ? `Last saved ${daysSinceBackupRef} days ago · ${logCount} logged`
+    : `${logCount} ${logCount === 1 ? 'day' : 'days'} logged on this device`;
 
   const insight = getPhaseInsight(dayInfo, analysis);
 
@@ -498,12 +511,12 @@ function renderTodayView() {
     ${showBackupBanner ? `
       <div class="banner">
         <div class="banner-text">
-          <strong>Save a quick backup?</strong>
-          <span>${logCount} days logged on this device.</span>
+          <strong>${escapeHTML(backupBannerTitle)}</strong>
+          <span>${escapeHTML(backupBannerSub)}</span>
         </div>
         <div class="banner-actions">
           <button type="button" class="btn btn-outline btn-sm" data-action="backup-json">Save</button>
-          <button type="button" class="icon-btn ghost" data-action="dismiss-backup-banner" aria-label="Dismiss">${icons.close()}</button>
+          <button type="button" class="icon-btn ghost" data-action="dismiss-backup-banner" aria-label="Snooze 1 week">${icons.close()}</button>
         </div>
       </div>
     ` : ''}
@@ -901,6 +914,18 @@ function renderSettingsView() {
           <span class="settings-row-desc">${escapeHTML(lastBackupText)}${appState.storagePersisted ? ' · Protected storage' : ''}</span>
         </div>
         <span style="color: var(--sage-deep);">${icons.lock()}</span>
+      </div>
+
+      <div class="settings-row">
+        <div class="settings-row-info">
+          <span class="settings-row-title">Backup reminder</span>
+          <span class="settings-row-desc">Gentle banner on Today</span>
+        </div>
+        <div class="segmented three">
+          <button type="button" class="seg-btn ${Number(settings.backupReminderDays) === 0 ? 'active' : ''}" data-action="set-backup-reminder" data-days="0">Off</button>
+          <button type="button" class="seg-btn ${(settings.backupReminderDays === undefined ? 14 : Number(settings.backupReminderDays)) === 14 ? 'active' : ''}" data-action="set-backup-reminder" data-days="14">2 wks</button>
+          <button type="button" class="seg-btn ${Number(settings.backupReminderDays) === 30 ? 'active' : ''}" data-action="set-backup-reminder" data-days="30">1 mo</button>
+        </div>
       </div>
 
       <div class="settings-btn-stack" style="margin-top: 12px;">
@@ -1369,6 +1394,14 @@ async function handleAction(el) {
       renderActiveView();
       break;
     }
+    case 'set-backup-reminder': {
+      appState.data.settings.backupReminderDays = Number(el.getAttribute('data-days'));
+      await persist();
+      renderActiveView();
+      const d = appState.data.settings.backupReminderDays;
+      showToast(d === 0 ? 'Backup reminders off' : d === 14 ? 'Reminder set: every 2 weeks' : 'Reminder set: monthly');
+      break;
+    }
     case 'step-setting': {
       const key = el.getAttribute('data-key');
       const delta = Number(el.getAttribute('data-delta'));
@@ -1574,6 +1607,8 @@ async function handleAction(el) {
           onboarded: true,
           lastBackupAt: null,
           backupBannerDismissedAt: null,
+          backupClockStartAt: new Date().toISOString(),
+          backupReminderDays: 14,
           excludedCycleStarts: [],
         },
       };
@@ -1675,6 +1710,10 @@ document.addEventListener(
 
 async function init() {
   appState.data = await loadState();
+  if (!appState.data.settings.backupClockStartAt) {
+    appState.data.settings.backupClockStartAt = new Date().toISOString();
+    saveState(appState.data).catch(() => {});
+  }
   recompute();
   renderActiveView();
 
