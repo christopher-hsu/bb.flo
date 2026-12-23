@@ -13,7 +13,7 @@ const STORE_NAME = 'kv';
 const STATE_KEY = 'bb_flo_state';
 const LS_FALLBACK_KEY = 'bb_flo_state_v1';
 
-export const APP_VERSION = '1.5.1';
+export const APP_VERSION = '1.5.2';
 export const BACKUP_SCHEMA_VERSION = 1;
 
 function defaultState() {

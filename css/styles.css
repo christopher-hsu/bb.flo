@@ -862,41 +862,30 @@ button:active {
 .legend-swatch.ovulation { background: var(--sage-soft); border: 2px solid var(--honey); }
 .legend-swatch.spotting { width: 6px; height: 6px; background: var(--rose); margin: 0 2.5px; }
 
-/* Stats Grid (History Screen) */
-.stats-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 10px;
-}
-
-.stat-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-sm);
-  padding: 14px 15px;
+/* History chart */
+.length-legend {
   display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.stat-label {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--text-muted);
-}
-
-.stat-value {
-  font-size: 24px;
-  font-weight: 700;
-  letter-spacing: -0.03em;
-  color: var(--text);
-}
-
-.stat-sub {
-  font-size: 11.5px;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 9px 0 6px;
+  font-size: 13px;
   color: var(--text-secondary);
 }
+.length-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.length-legend strong { color: var(--text); }
+.length-legend span::before {
+  content: '';
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  background: var(--sage);
+}
+.length-legend span:last-child::before { background: var(--rose); }
+.chart-wrap svg { display: block; width: 100%; max-width: 420px; }
 
 /* Cycle History List */
 .cycle-list {

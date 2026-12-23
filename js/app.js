@@ -803,59 +803,54 @@ function renderHistoryChartSVG(analysis) {
   if (completed.length === 0) return '';
 
   const width = 340;
-  const height = 152;
-  const padLeft = 28;
-  const padBottom = 26;
-  const padTop = 18;
-  const chartW = width - padLeft - 8;
-  const chartH = height - padTop - padBottom;
-
-  const maxVal = Math.max(cycleMax || 0, avgCycleLength + 6, ...completed.map((c) => c.cycleLength), 35);
-  const minVal = Math.max(0, Math.min(cycleMin || 18, 18, ...completed.map((c) => c.cycleLength)) - 2);
-  const range = Math.max(10, maxVal - minVal);
-  const yFor = (val) => padTop + chartH - ((val - minVal) / range) * chartH;
-
-  const slotW = chartW / completed.length;
-  const barW = Math.min(28, slotW * 0.56);
+  const height = 174;
+  const left = 23;
+  const bottom = height - 25;
+  const plotWidth = width - left - 4;
+  const ceiling = Math.max(avgCycleLength, cycleMax || 0, ...completed.map(c => c.cycleLength));
+  const yFor = days => bottom - (bottom - 20) * days / ceiling;
+  const slot = plotWidth / completed.length;
+  const barWidth = Math.min(19, slot * 0.36);
   const avgY = yFor(avgCycleLength);
 
-  const bars = completed.map((c, idx) => {
-    const x = padLeft + idx * slotW + (slotW - barW) / 2;
-    const y = yFor(c.cycleLength);
-    const barH = Math.max(6, padTop + chartH - y);
-    const fill = c.excluded ? '#DDD3CB' : c.isPossibleOutlier ? '#C78A4B' : '#C86D5B';
-    const label = formatShortDate(c.start);
-    const valueY = Math.abs(y - 5 - avgY) < 10 ? avgY - 7 : y - 5;
-    return `
-      <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${barH.toFixed(1)}" rx="6" fill="${fill}" opacity="${c.excluded ? 0.65 : 0.9}" />
-      <text x="${(x + barW / 2).toFixed(1)}" y="${Math.max(11,valueY).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="600" fill="#6F615B">${c.cycleLength}</text>
-      <text x="${(x + barW / 2).toFixed(1)}" y="${height - 8}" text-anchor="middle" font-size="10" fill="#9A8C85">${escapeHTML(label)}</text>
-    `;
+  const bars = completed.map((c, i) => {
+    const center = left + slot * (i + 0.5);
+    const bar = (x, days, color) => {
+      const y = yFor(days);
+      const labelY = Math.abs(y - 6 - avgY) < 10 ? avgY - 7 : y - 6;
+      return `<rect x="${x - barWidth / 2}" y="${y}" width="${barWidth}" height="${bottom-y}"
+        rx="4" fill="${c.excluded ? '#D6CBC3' : color}"/>
+        <text x="${x}" y="${labelY}" fill="var(--text-secondary)" font-weight="600">${days}</text>`;
+    };
+    return `<g><title>${formatFullDate(c.start)} · ${c.cycleLength} cycle days · ${c.periodLength} period days</title>
+      ${bar(center - (barWidth+3)/2, c.cycleLength, 'var(--sage)')}
+      ${bar(center + (barWidth+3)/2, c.periodLength, 'var(--rose)')}
+      <text x="${center}" y="${height-7}" fill="var(--text-secondary)" font-size="10">${formatShortDate(c.start)}</text>
+    </g>`;
   }).join('');
 
+  const cycleLabel = analysis.manualOverride ? 'Manual cycle' : analysis.usingDefaults ? 'Default cycle' : 'Avg cycle';
+  const periodLabel = analysis.manualOverride ? 'Manual period' : analysis.includedPeriodsForAvg.length ? 'Avg period' : 'Default period';
   return `
+    <div class="length-legend">
+      <span>${cycleLabel} <strong>${avgCycleLength}d</strong></span>
+      <span>${periodLabel} <strong>${analysis.avgPeriodLength}d</strong></span>
+    </div>
     <div class="chart-wrap">
-      <svg viewBox="0 0 ${width} ${height}" style="width: 100%; max-width: 420px; display: block;" role="img" aria-label="Cycle lengths chart">
-        ${cycleMax > cycleMin ? `<rect x="${padLeft}" y="${yFor(cycleMax)}" width="${chartW}" height="${yFor(cycleMin)-yFor(cycleMax)}" fill="var(--sage-soft)" rx="3"/>` : ''}
-        <line x1="${padLeft}" x2="${width - 6}" y1="${avgY.toFixed(1)}" y2="${avgY.toFixed(1)}" stroke="#5C8E75" stroke-width="1.3" stroke-dasharray="4 4" />
-        <text x="2" y="${(avgY + 3).toFixed(1)}" font-size="9.5" font-weight="600" fill="#3F6B55">${avgCycleLength}</text>
+      <svg viewBox="0 0 ${width} ${height}" role="img" font-size="11" text-anchor="middle"
+           aria-label="Cycle and period lengths in days by cycle start date">
+        ${cycleMax > cycleMin ? `<rect x="${left}" y="${yFor(cycleMax)}" width="${plotWidth}" height="${yFor(cycleMin)-yFor(cycleMax)}" fill="var(--sage-soft)" rx="3"/>` : ''}
+        <line x1="${left}" x2="${width-4}" y1="${avgY}" y2="${avgY}" stroke="var(--sage)" stroke-dasharray="4 4"/>
+        <text x="10" y="${avgY+3}" fill="var(--sage-deep)">${avgCycleLength}</text>
         ${bars}
       </svg>
-    </div>
-  `;
+    </div>`;
 }
 
 function renderHistoryView() {
   const analysis = appState.analysis;
-  const { cycles, avgCycleLength, avgPeriodLength, cycleMin, cycleMax, usingDefaults } = analysis;
+  const {cycles, cycleMin, cycleMax} = analysis;
   const reversed = [...cycles].reverse();
-
-  const cycleRange =
-    analysis.includedCompletedCount >= 2 && cycleMin !== null && cycleMax !== null
-      ? cycleMin === cycleMax
-        ? 'Steady'
-        : `${cycleMin}–${cycleMax} days`
-      : 'Needs 2+ cycles';
 
   const cyclesListHTML = reversed.length === 0
     ? `
@@ -967,33 +962,12 @@ function renderHistoryView() {
     </header>
 
     ${ttcHistory(analysis)}
-    <section class="stats-grid">
-      <div class="stat-card">
-        <span class="stat-label">Avg cycle</span>
-        <span class="stat-value">${avgCycleLength}d</span>
-        <span class="stat-sub">${analysis.manualOverride ? 'Manual setting' : usingDefaults ? 'Default estimate' : escapeHTML(cycleRange)}</span>
-      </div>
-      <div class="stat-card">
-        <span class="stat-label">Avg period</span>
-        <span class="stat-value">${avgPeriodLength}d</span>
-        <span class="stat-sub">${analysis.manualOverride ? 'Manual setting' : analysis.includedPeriodsForAvg.length ? analysis.includedPeriodsForAvg.length + ' logged' : 'Default estimate'}</span>
-      </div>
-    </section>
-
-    ${(analysis.settings.birthControlStopped || analysis.settings.birthControlMethod) ? `
-      <div class="card settings-row-desc">
-        <strong>Birth control history</strong> · ${escapeHTML([analysis.settings.birthControlMethod,
-          analysis.settings.birthControlStopped && formatFullDate(analysis.settings.birthControlStopped)].filter(Boolean).join(' · '))}
-      </div>` : ''}
     ${chartHTML ? `
       <section class="card">
-        <div class="card-header" style="margin-bottom: 4px;">
-          <h2 class="card-title">Cycle lengths</h2>
-          <span class="date-subtitle" style="color: var(--sage-deep);">--- avg</span>
-        </div>
+        <h2 class="card-title">Cycle &amp; period lengths</h2>
         ${chartHTML}
-        ${analysis.includedCompletedCount >= 2 ? `<p class="settings-row-desc">${analysis.cycleVariability ? `Green band · ${cycleMin}–${cycleMax} days. A ${analysis.cycleVariability}-day spread across ${analysis.includedCompletedCount} recent cycles.` : `Your last ${analysis.includedCompletedCount} included cycles were all ${cycleMin} days.`}</p>` : '<p class="settings-row-desc">Two completed cycles are needed to compare lengths.</p>'}
-        ${analysis.completedCycles.some(c => c.excluded) ? '<span class="settings-row-desc">Gray bars are excluded from averages.</span>' : ''}
+        ${analysis.includedCompletedCount >= 2 ? `<p class="settings-row-desc">${analysis.cycleVariability ? `Cycle range · ${cycleMin}–${cycleMax} days across ${analysis.includedCompletedCount} recent cycles.` : `Your last ${analysis.includedCompletedCount} included cycles were all ${cycleMin} days.`}</p>` : '<p class="settings-row-desc">Two completed cycles are needed to compare lengths.</p>'}
+        ${analysis.completedCycles.filter(c => !c.pregnancyGap).slice(-8).some(c => c.excluded) ? '<span class="settings-row-desc">Gray bars are excluded from averages.</span>' : ''}
       </section>
     ` : ''}
 
