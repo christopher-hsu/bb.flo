@@ -1103,7 +1103,7 @@ function renderMathView() {
         <h2 class="formula-title">Average period length</h2>
       </div>
       ${periodEqHTML}
-      <p class="formula-explain">Mean duration of up to your last 6 non-excluded periods, used to shade predicted future periods on the calendar.</p>
+      <p class="formula-explain">Mean duration of up to your last 6 <strong>finished</strong>, non-excluded periods. An in-progress period waits until it ends (or 2+ days after its last bleed day) so logging Day 1 won’t skew predictions down to 1 day.</p>
     </article>
 
     <article class="formula-card">

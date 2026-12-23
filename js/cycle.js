@@ -152,8 +152,19 @@ export function analyzeCycles(logs, settingsInput = {}, todayISO) {
   const cycleVariability =
     cycleMin !== null && cycleMax !== null ? cycleMax - cycleMin : 0;
 
-  // Period length average (from last 6 non-excluded cycles)
-  const includedPeriods = cycles.filter((c) => !c.excluded).slice(-6);
+  // Period length average (from last 6 FINISHED, non-excluded periods).
+  // An in-progress period shouldn't distort averages down to "1 day" on Day 1 —
+  // include the current cycle's period only once 2+ days have passed since its last
+  // bleed day OR the user tapped "Period ended" for it.
+  const includedPeriods = cycles
+    .filter(
+      (c) =>
+        !c.excluded &&
+        (!c.isCurrent ||
+          diffDays(c.periodEnd, todayISO) >= 2 ||
+          settings.dismissedPeriodContinueFor === c.start)
+    )
+    .slice(-6);
   const avgPeriodLength =
     !manualOverride && includedPeriods.length > 0
       ? clamp(roundAvg(includedPeriods.map((c) => c.periodLength)), 1, 10)
