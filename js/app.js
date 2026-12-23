@@ -1145,7 +1145,7 @@ function renderMathView() {
     <section class="card" style="background: var(--honey-soft); border-color: rgba(199, 138, 75, 0.25);">
       <h3 class="insight-title" style="color: #6B4720; margin-bottom: 4px;">What calendar math can’t know</h3>
       <p class="insight-text" style="color: #7A542A;">
-        Real ovulation shifts with stress, sleep, travel, illness, and especially <strong>coming off birth control</strong>. Calendar predictions are estimates only — not medical advice or guaranteed contraception.
+        Real ovulation can shift with stress, sleep, travel, illness, or natural cycle variability. Calendar predictions are estimates only — not medical advice or guaranteed contraception.
       </p>
     </section>
   `;
