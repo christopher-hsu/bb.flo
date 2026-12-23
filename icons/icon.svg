@@ -31,8 +31,8 @@
   <!-- Fertile arc (muted sage) -->
   <path d="M 332 366 A 134 134 0 0 1 136 316" fill="none" stroke="url(#arcSage)" stroke-width="26" stroke-linecap="round" />
 
-  <!-- Center soft droplet -->
-  <path d="M 256 196 C 256 196 206 254 206 286 A 50 50 0 0 0 306 286 C 306 254 256 196 256 196 Z" fill="url(#arcRose)" opacity="0.92" />
+  <!-- Center bold rounded "bb" wordmark -->
+  <text x="256" y="294" text-anchor="middle" font-family="-apple-system, 'SF Pro Rounded', 'SF Pro Display', 'Helvetica Neue', Arial, sans-serif" font-size="146" font-weight="800" letter-spacing="-8" fill="url(#arcRose)">bb</text>
 
   <!-- Honey peak dot -->
   <circle cx="136" cy="197" r="16" fill="#C78A4B" stroke="#FFFFFF" stroke-width="6" />
