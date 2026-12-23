@@ -54,6 +54,9 @@
 html, body {
   margin: 0;
   padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
   background-color: var(--bg);
   color: var(--text);
   font-family: var(--font);
@@ -61,16 +64,13 @@ html, body {
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
-  overscroll-behavior-y: contain;
 }
 
 body {
-  min-height: 100dvh;
   background:
     radial-gradient(circle at 85% 0%, rgba(244, 224, 214, 0.45), transparent 46%),
     radial-gradient(circle at 10% 10%, rgba(226, 238, 231, 0.35), transparent 42%),
     var(--bg);
-  background-attachment: fixed;
 }
 
 button, input, textarea, select {
@@ -96,16 +96,25 @@ button:active {
   flex-shrink: 0;
 }
 
-/* App Shell */
+/* Locked App Shell — prevents iOS Safari from drifting the bottom tab bar on swipe */
 .app-shell {
+  position: fixed;
+  inset: 0;
+  width: 100%;
   max-width: 480px;
   margin: 0 auto;
-  min-height: 100dvh;
-  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 .view-root {
-  padding: calc(var(--safe-top) + 14px) 18px calc(var(--tab-bar-height) + var(--safe-bottom) + 28px);
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  padding: calc(var(--safe-top) + 14px) 18px 28px;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -1192,19 +1201,16 @@ button:active {
   max-width: 280px;
 }
 
-/* Floating Bottom Tab Bar */
+/* Rock-solid Bottom Tab Bar (flex child, never drifts during iOS swipe/rubber-band) */
 .tab-bar {
-  position: fixed;
-  left: 50%;
-  transform: translateX(-50%);
-  bottom: 0;
+  position: relative;
+  flex: 0 0 auto;
   width: 100%;
-  max-width: 480px;
   height: calc(var(--tab-bar-height) + var(--safe-bottom));
   padding: 8px 6px calc(var(--safe-bottom) + 6px);
   display: grid;
   grid-template-columns: repeat(5, 1fr);
-  background: rgba(255, 253, 251, 0.88);
+  background: rgba(255, 253, 251, 0.94);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border-top: 1px solid var(--border);

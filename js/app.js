@@ -1274,7 +1274,7 @@ function renderSettingsView() {
       </div>
       <p class="settings-row-desc" style="margin: 10px 2px 0;">
         On iPhone, "Back Up to Files" opens the Share menu — tap <strong>Save to Files</strong> to store it on your iPhone or in iCloud Drive.<br/>
-        <strong>Tip:</strong> Create a <strong>bb.flo backups</strong> folder once, then set <strong>··· → Sort By → Date</strong> in Files so the newest backup stays at the top.
+        <strong>Tip:</strong> Create a <strong>bbflo backups</strong> folder once (no dot, so iPhone doesn’t warn about an extension), then set <strong>··· → Sort By → Date</strong> in Files so the newest backup stays at the top.
       </p>
     </section>
 
@@ -1760,7 +1760,7 @@ async function handleAction(el) {
     case 'go-math': {
       appState.tab = 'math';
       renderActiveView();
-      window.scrollTo({ top: 0, behavior: 'instant' });
+      viewRoot.scrollTop = 0;
       break;
     }
     case 'end-period': {
@@ -1975,7 +1975,7 @@ document.addEventListener('click', (e) => {
   if (tabBtn) {
     appState.tab = tabBtn.getAttribute('data-tab');
     renderActiveView();
-    window.scrollTo({ top: 0, behavior: 'instant' });
+    viewRoot.scrollTop = 0;
     return;
   }
 
