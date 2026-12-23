@@ -2255,19 +2255,30 @@ async function init() {
     isStoragePersisted()
   );
 
-  // Register service worker for full offline capability
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {
-        // Ignore registration errors on non-HTTPS dev origins
-      });
-    });
-  }
-
   // First-time gentle onboarding
   if (!appState.data.settings.onboarded && Object.keys(appState.data.logs).length === 0) {
     setTimeout(() => openOnboardingModal(), 250);
   }
 }
 
+function watchForUpdates() {
+  if (!('serviceWorker' in navigator)) return;
+  const workers = navigator.serviceWorker;
+  const alreadyInstalled = Boolean(workers.controller);
+  workers.addEventListener('controllerchange', () => {
+    if (alreadyInstalled) showToast('Update ready. Reload when you’re done editing.');
+  });
+  workers.register('./sw.js', { scope: './', updateViaCache: 'none' })
+    .then((registration) => {
+      const check = () => registration.update().catch(() => {});
+      if (alreadyInstalled) check();
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') check();
+      });
+    })
+    .catch(() => {}); // The app can still run without offline support.
+}
+
+// Start before asynchronous storage checks, even if the load event already fired.
+watchForUpdates();
 init();
