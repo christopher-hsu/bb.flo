@@ -940,7 +940,8 @@ function renderSettingsView() {
         </button>
       </div>
       <p class="settings-row-desc" style="margin: 10px 2px 0;">
-        On iPhone, "Back Up to Files" opens the Share menu — tap <strong>Save to Files</strong> to store it on your iPhone or in iCloud Drive.
+        On iPhone, "Back Up to Files" opens the Share menu — tap <strong>Save to Files</strong> to store it on your iPhone or in iCloud Drive.<br/>
+        <strong>Tip:</strong> Create a <strong>bb.flo backups</strong> folder once, then set <strong>··· → Sort By → Date</strong> in Files so the newest backup stays at the top.
       </p>
     </section>
 

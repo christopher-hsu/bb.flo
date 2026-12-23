@@ -33,7 +33,9 @@ A calm, free, private cycle and fertility tracker designed to be installed on an
 
 ## Backing Up Data
 
-Go to **Settings → Back Up to Files (JSON)** to open the native iPhone Share Sheet, then tap **Save to Files** (choose *On My iPhone* or *iCloud Drive*). You can restore anytime from **Settings → Restore from File**.
+Go to **Settings → Back Up to Files (JSON)** to open the native iPhone Share Sheet, then tap **Save to Files** (choose *On My iPhone* or *iCloud Drive*).
+
+**Tip:** Create a **`bb.flo backups`** folder once inside Files, then tap **`···` → Sort By → Date** so the newest dated backup always appears at the top when restoring. You can restore anytime from **Settings → Restore from File**.
 
 ## Disclaimer
 
