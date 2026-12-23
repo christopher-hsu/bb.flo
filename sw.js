@@ -3,22 +3,22 @@
  * Zero external requests; caches only local app shell assets.
  */
 
-const CACHE_NAME = 'bb-flo-v1.0.1';
+const CACHE_NAME = 'bb-flo-v1.0.2';
 const ASSETS = [
   './',
   './index.html',
-  './manifest.webmanifest',
+  './manifest.webmanifest?v=2',
   './css/styles.css',
   './js/app.js',
   './js/cycle.js',
   './js/store.js',
   './js/icons.js',
   './js/utils.js',
-  './icons/icon.svg',
-  './icons/icon-192.png',
-  './icons/icon-512.png',
-  './icons/apple-touch-icon.png',
-  './icons/favicon-32.png',
+  './icons/icon-bb.svg',
+  './icons/icon-192-bb.png',
+  './icons/icon-512-bb.png',
+  './icons/apple-touch-icon-bb.png',
+  './icons/favicon-32-bb.png',
 ];
 
 self.addEventListener('install', (event) => {

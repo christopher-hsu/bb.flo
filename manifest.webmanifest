@@ -11,19 +11,19 @@
   "categories": ["health", "medical", "lifestyle"],
   "icons": [
     {
-      "src": "./icons/icon-192.png",
+      "src": "./icons/icon-192-bb.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "./icons/icon-512.png",
+      "src": "./icons/icon-512-bb.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "./icons/icon.svg",
+      "src": "./icons/icon-bb.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
