@@ -5,7 +5,7 @@
 
 import { validDate, validRecord } from './pregnancy.js';
 import { DEFAULT_SETTINGS } from './cycle.js';
-import { getTodayISO } from './utils.js';
+import { getTodayISO, validPressure } from './utils.js';
 
 const DB_NAME = 'bb_flo_db';
 const DB_VERSION = 1;
@@ -13,7 +13,7 @@ const STORE_NAME = 'kv';
 const STATE_KEY = 'bb_flo_state';
 const LS_FALLBACK_KEY = 'bb_flo_state_v1';
 
-export const APP_VERSION = '1.2.0';
+export const APP_VERSION = '1.3.0';
 export const BACKUP_SCHEMA_VERSION = 1;
 
 function defaultState() {
@@ -167,6 +167,7 @@ export async function saveState(state) {
 export function cleanLogEntry(entry) {
   if (!entry || typeof entry !== 'object') return null;
   const cleaned = {};
+  if (validPressure(entry.bp)) cleaned.bp = entry.bp;
   if (entry.vitamin === true) cleaned.vitamin = true;
   if (typeof entry.doctor === 'string' && entry.doctor.trim()) cleaned.doctor = entry.doctor.trim().slice(0, 2000);
   if (typeof entry.weight === 'string' && entry.weight.trim()) cleaned.weight = entry.weight.trim().slice(0, 24);
@@ -185,6 +186,7 @@ export function cleanLogEntry(entry) {
     const num = Number(entry.bbt);
     if (!Number.isNaN(num) && num >= 30 && num <= 110) {
       cleaned.bbt = num;
+      if (['C','F'].includes(entry.bbtUnit)) cleaned.bbtUnit = entry.bbtUnit;
     }
   }
   if (typeof entry.note === 'string' && entry.note.trim().length > 0) {

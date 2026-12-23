@@ -30,6 +30,8 @@ import {
 import { icons } from './icons.js';
 import {
   getTodayISO,
+  validPressure,
+  temperature,
   addDays,
   diffDays,
   dayOfWeek,
@@ -466,6 +468,7 @@ function renderTodayView() {
   const entry = dayInfo.entry || {};
   const snapshotPills = [];
   if (entry.vitamin) snapshotPills.push('<span class="chip sage">Prenatal vitamin</span>');
+  if (entry.bp) snapshotPills.push(`<span class="chip">${escapeHTML(entry.bp)} mmHg</span>`);
   if (entry.weight) snapshotPills.push(`<span class="chip">${escapeHTML(entry.weight)}</span>`);
   if (entry.doctor) snapshotPills.push('<span class="chip sage">Doctor’s notes</span>');
   if (entry.flow) {
@@ -488,7 +491,7 @@ function renderTodayView() {
     snapshotPills.push(`<span class="chip ${cls}">Test: ${escapeHTML(labelFor(PREGNANCY_OPTIONS, entry.pregnancyTest))}</span>`);
   }
   if (entry.bbt !== undefined && entry.bbt !== null && entry.bbt !== '') {
-    snapshotPills.push(`<span class="chip sage">${icons.thermometer()} ${escapeHTML(entry.bbt)}°${escapeHTML(settings.tempUnit)}</span>`);
+    snapshotPills.push(`<span class="chip sage">${icons.thermometer()} ${escapeHTML(temperature(entry, settings.tempUnit))}°${escapeHTML(settings.tempUnit)}</span>`);
   }
   (entry.symptoms || []).forEach((s) => {
     snapshotPills.push(`<span class="chip">${escapeHTML(labelFor([...SYMPTOM_OPTIONS, ...PREGNANCY_SYMPTOMS], s))}</span>`);
@@ -653,6 +656,7 @@ function renderCalendarView() {
   const entry = selInfo.entry || {};
   const detailPills = [];
   if (entry.vitamin) detailPills.push('<span class="chip sage">Prenatal vitamin</span>');
+  if (entry.bp) detailPills.push(`<span class="chip">${escapeHTML(entry.bp)} mmHg</span>`);
   if (entry.weight) detailPills.push(`<span class="chip">${escapeHTML(entry.weight)}</span>`);
   if (entry.doctor) detailPills.push('<span class="chip sage">Doctor’s notes</span>');
   if (entry.flow) detailPills.push(`<span class="chip rose">${escapeHTML(labelFor(FLOW_OPTIONS, entry.flow))}</span>`);
@@ -660,7 +664,7 @@ function renderCalendarView() {
   if (entry.intimacy) detailPills.push(`<span class="chip ${entry.intimacy === 'unprotected' ? 'honey' : ''}">${icons.heart()} ${escapeHTML(labelFor(INTIMACY_OPTIONS, entry.intimacy))}</span>`);
   if (entry.lhTest) detailPills.push(`<span class="chip sage">LH: ${escapeHTML(labelFor(LH_OPTIONS, entry.lhTest))}</span>`);
   if (entry.pregnancyTest) detailPills.push(`<span class="chip honey">Test: ${escapeHTML(labelFor(PREGNANCY_OPTIONS, entry.pregnancyTest))}</span>`);
-  if (entry.bbt) detailPills.push(`<span class="chip sage">${escapeHTML(entry.bbt)}°${escapeHTML(analysis.settings.tempUnit)}</span>`);
+  if (entry.bbt) detailPills.push(`<span class="chip sage">${escapeHTML(temperature(entry, analysis.settings.tempUnit))}°${escapeHTML(analysis.settings.tempUnit)}</span>`);
   (entry.symptoms || []).forEach((s) => detailPills.push(`<span class="chip">${escapeHTML(labelFor([...SYMPTOM_OPTIONS, ...PREGNANCY_SYMPTOMS], s))}</span>`));
   (entry.moods || []).forEach((m) => detailPills.push(`<span class="chip">${escapeHTML(labelFor(MOOD_OPTIONS, m))}</span>`));
 
@@ -1452,6 +1456,7 @@ function openLogSheet(dateISO, focusSection = null, presetFlow = null) {
   const draft = {
     vitamin: !!existing.vitamin,
     doctor: existing.doctor || '',
+    bp: existing.bp || '',
     weight: existing.weight || '',
     flow: existing.flow || presetFlow || null,
     mucus: existing.mucus || null,
@@ -1460,7 +1465,8 @@ function openLogSheet(dateISO, focusSection = null, presetFlow = null) {
     moods: [...(existing.moods || [])],
     lhTest: existing.lhTest || null,
     pregnancyTest: existing.pregnancyTest || null,
-    bbt: existing.bbt ?? '',
+    bbt: temperature(existing, appState.data.settings.tempUnit) ?? '',
+    bbtUnit: appState.data.settings.tempUnit,
     note: existing.note || '',
   };
   const showTTC =
@@ -1684,6 +1690,15 @@ function renderModal() {
           ${!pregnant && draft.weight ? `<label class="log-section-title">Weight
             <input id="draft-weight" class="input-field" maxlength="24" value="${escapeHTML(draft.weight)}">
           </label>` : ''}
+          ${pregnant || draft.bp ? `
+            <div class="log-section">
+              <div class="log-section-title">Blood pressure (optional) · mmHg</div>
+              <div class="bp-pair">
+                <input class="input-field" id="draft-top" inputmode="numeric" maxlength="3" aria-label="Systolic, top number" placeholder="Top" value="${escapeHTML(draft.bp.split('/')[0])}">
+                <span>/</span>
+                <input class="input-field" id="draft-bottom" inputmode="numeric" maxlength="3" aria-label="Diastolic, bottom number" placeholder="Bottom" value="${escapeHTML(draft.bp.split('/')[1])}">
+              </div>
+            </div>` : ''}
           ${pregnant || showTTC || draft.doctor ? `
             <label class="log-section-title">Doctor’s notes (optional)
               <textarea id="draft-doctor" maxlength="2000" class="textarea-field" placeholder="Questions, results or next steps">${escapeHTML(draft.doctor)}</textarea>
@@ -1798,6 +1813,9 @@ function captureDraftTextFields() {
     const input = document.getElementById('draft-' + key);
     if (input) appState.modal.draft[key] = input.value;
   }
+  const top = document.getElementById('draft-top');
+  const bottom = document.getElementById('draft-bottom');
+  if (top && bottom) appState.modal.draft.bp = top.value || bottom.value ? top.value + '/' + bottom.value : '';
   const noteEl = document.getElementById('draft-note');
   const bbtEl = document.getElementById('draft-bbt');
   if (noteEl) appState.modal.draft.note = noteEl.value;
@@ -1805,6 +1823,15 @@ function captureDraftTextFields() {
 }
 
 // ---------- Action Handlers ----------
+
+function captureForSave() {
+  captureDraftTextFields();
+  const {bp} = appState.modal.draft;
+  if (!bp || validPressure(bp)) return true;
+  showToast('Enter both blood pressure numbers or clear both');
+  document.getElementById('draft-top')?.focus();
+  return false;
+}
 
 async function handleBackupJSON() {
   const payload = createBackupPayload(appState.data);
@@ -1988,7 +2015,11 @@ async function handleAction(el) {
       break;
     }
     case 'set-temp-unit': {
-      appState.data.settings.tempUnit = el.getAttribute('data-unit');
+      // Preserve the previous unit on readings made before per-entry units existed.
+      for (const e of Object.values(logs)) {
+        if (e.bbt && !e.bbtUnit) e.bbtUnit = settings.tempUnit;
+      }
+      settings.tempUnit = el.getAttribute('data-unit');
       await persist();
       renderActiveView();
       break;
@@ -2103,7 +2134,7 @@ async function handleAction(el) {
     case 'log-shift-day': {
       if (!appState.modal || appState.modal.type !== 'log') return;
       // Save current day's edits before switching to adjacent day
-      captureDraftTextFields();
+      if (!captureForSave()) return;
       const cleaned = cleanLogEntry(appState.modal.draft);
       const offer = shouldOfferPregnancy(appState.modal.date, cleaned);
       if (cleaned) appState.data.logs[appState.modal.date] = cleaned;
@@ -2165,7 +2196,7 @@ async function handleAction(el) {
     }
     case 'save-log': {
       if (!appState.modal || appState.modal.type !== 'log') return;
-      captureDraftTextFields();
+      if (!captureForSave()) return;
       const { date, draft, startOffsetDays } = appState.modal;
       const customEl = document.getElementById('draft-period-start');
       const customStart = customEl ? customEl.value : appState.modal.customStartDate;
@@ -2343,6 +2374,12 @@ document.addEventListener('click', (e) => {
 
 document.addEventListener('change', async (e) => {
   const target = e.target;
+  if (target.getAttribute('data-action') === 'trend-range') {
+    for (const graph of target.closest('.trends').querySelectorAll('[data-range]')) {
+      graph.hidden = graph.dataset.range !== target.value;
+    }
+    return;
+  }
   if (target.getAttribute('data-action') === 'trying-since') {
     if (!validDate(target.value) || target.value > getTodayISO()) {
       showToast('Choose today or an earlier date');

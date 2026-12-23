@@ -1,7 +1,7 @@
 {
   "app": "bb.flo",
   "schemaVersion": 1,
-  "appVersion": "1.2.0",
+  "appVersion": "1.3.0",
   "exportedAt": "2026-12-23T17:48:28.108Z",
   "settings": {
     "pregnancy": null,
@@ -27,27 +27,46 @@
       "flow": "medium",
       "symptoms": [
         "cramps"
-      ]
+      ],
+      "vitamin": true
     },
     "2026-09-05": {
       "flow": "heavy"
     },
     "2026-09-06": {
-      "flow": "medium"
+      "flow": "medium",
+      "vitamin": true
     },
     "2026-09-07": {
       "flow": "light"
     },
     "2026-09-08": {
-      "flow": "light"
+      "flow": "light",
+      "vitamin": true
+    },
+    "2026-09-10": {
+      "vitamin": true
+    },
+    "2026-09-12": {
+      "vitamin": true
+    },
+    "2026-09-14": {
+      "intimacy": "unprotected",
+      "vitamin": true
     },
     "2026-09-15": {
       "lhTest": "negative",
       "mucus": "watery"
     },
+    "2026-09-16": {
+      "vitamin": true
+    },
     "2026-09-17": {
       "lhTest": "peak",
       "mucus": "egg_white"
+    },
+    "2026-09-18": {
+      "vitamin": true
     },
     "2026-09-19": {
       "bbt": 98.1,
@@ -55,34 +74,70 @@
         "calm"
       ]
     },
+    "2026-09-20": {
+      "vitamin": true
+    },
+    "2026-09-22": {
+      "vitamin": true
+    },
+    "2026-09-24": {
+      "vitamin": true
+    },
+    "2026-09-26": {
+      "vitamin": true
+    },
+    "2026-09-28": {
+      "vitamin": true
+    },
     "2026-09-30": {
-      "pregnancyTest": "negative"
+      "pregnancyTest": "negative",
+      "vitamin": true
     },
     "2026-10-02": {
       "flow": "medium",
       "symptoms": [
         "cramps"
-      ]
+      ],
+      "vitamin": true
     },
     "2026-10-03": {
       "flow": "heavy"
     },
     "2026-10-04": {
-      "flow": "medium"
+      "flow": "medium",
+      "vitamin": true
     },
     "2026-10-05": {
       "flow": "light"
     },
     "2026-10-06": {
-      "flow": "light"
+      "flow": "light",
+      "vitamin": true
+    },
+    "2026-10-08": {
+      "vitamin": true
+    },
+    "2026-10-10": {
+      "vitamin": true
+    },
+    "2026-10-12": {
+      "intimacy": "unprotected",
+      "vitamin": true
     },
     "2026-10-13": {
       "lhTest": "negative",
       "mucus": "watery"
     },
+    "2026-10-14": {
+      "intimacy": "unprotected",
+      "vitamin": true
+    },
     "2026-10-15": {
       "lhTest": "peak",
       "mucus": "egg_white"
+    },
+    "2026-10-16": {
+      "vitamin": true
     },
     "2026-10-17": {
       "bbt": 98.1,
@@ -90,34 +145,71 @@
         "calm"
       ]
     },
+    "2026-10-18": {
+      "vitamin": true
+    },
+    "2026-10-20": {
+      "vitamin": true
+    },
+    "2026-10-22": {
+      "vitamin": true
+    },
+    "2026-10-24": {
+      "vitamin": true
+    },
+    "2026-10-26": {
+      "vitamin": true
+    },
     "2026-10-28": {
-      "pregnancyTest": "negative"
+      "pregnancyTest": "negative",
+      "vitamin": true
     },
     "2026-10-30": {
       "flow": "medium",
       "symptoms": [
         "cramps"
-      ]
+      ],
+      "vitamin": true
     },
     "2026-10-31": {
       "flow": "heavy"
     },
     "2026-11-01": {
-      "flow": "medium"
+      "flow": "medium",
+      "vitamin": true
     },
     "2026-11-02": {
       "flow": "light"
     },
     "2026-11-03": {
-      "flow": "light"
+      "flow": "light",
+      "vitamin": true
+    },
+    "2026-11-05": {
+      "vitamin": true
+    },
+    "2026-11-07": {
+      "vitamin": true
+    },
+    "2026-11-09": {
+      "intimacy": "unprotected",
+      "vitamin": true
     },
     "2026-11-10": {
       "lhTest": "negative",
       "mucus": "watery"
     },
+    "2026-11-11": {
+      "intimacy": "unprotected",
+      "vitamin": true
+    },
     "2026-11-12": {
       "lhTest": "peak",
-      "mucus": "egg_white"
+      "mucus": "egg_white",
+      "intimacy": "unprotected"
+    },
+    "2026-11-13": {
+      "vitamin": true
     },
     "2026-11-14": {
       "bbt": 98.1,
@@ -125,8 +217,24 @@
         "calm"
       ]
     },
+    "2026-11-15": {
+      "vitamin": true
+    },
+    "2026-11-17": {
+      "vitamin": true
+    },
+    "2026-11-19": {
+      "vitamin": true
+    },
+    "2026-11-21": {
+      "vitamin": true
+    },
+    "2026-11-23": {
+      "vitamin": true
+    },
     "2026-11-25": {
-      "pregnancyTest": "negative"
+      "pregnancyTest": "negative",
+      "vitamin": true
     },
     "2026-11-27": {
       "flow": "medium",
@@ -137,73 +245,119 @@
     },
     "2026-11-28": {
       "flow": "heavy",
-      "vitamin": true
+      "vitamin": true,
+      "bbt": 97.6,
+      "bbtUnit": "F"
     },
     "2026-11-29": {
       "flow": "medium",
-      "vitamin": true
+      "vitamin": true,
+      "bbt": 97.68,
+      "bbtUnit": "F"
     },
     "2026-11-30": {
-      "flow": "light"
+      "flow": "light",
+      "bbt": 97.5,
+      "bbtUnit": "F"
     },
     "2026-12-01": {
       "flow": "light",
+      "vitamin": true,
+      "bbt": 97.52,
+      "bbtUnit": "F"
+    },
+    "2026-12-02": {
+      "vitamin": true,
+      "bbt": 97.71,
+      "bbtUnit": "F"
+    },
+    "2026-12-03": {
+      "vitamin": true,
+      "bbt": 97.66,
+      "bbtUnit": "F"
+    },
+    "2026-12-04": {
+      "vitamin": true,
+      "bbt": 97.63,
+      "bbtUnit": "F"
+    },
+    "2026-12-05": {
       "vitamin": true
+    },
+    "2026-12-06": {
+      "bbt": 97.74,
+      "bbtUnit": "F"
+    },
+    "2026-12-07": {
+      "vitamin": true,
+      "intimacy": "unprotected",
+      "bbt": 97.52,
+      "bbtUnit": "F"
     },
     "2026-12-08": {
       "lhTest": "negative",
       "mucus": "watery",
-      "vitamin": true
+      "vitamin": true,
+      "bbt": 97.6,
+      "bbtUnit": "F"
+    },
+    "2026-12-09": {
+      "vitamin": true,
+      "bbt": 97.44,
+      "bbtUnit": "F"
     },
     "2026-12-10": {
       "lhTest": "peak",
       "mucus": "egg_white",
-      "vitamin": true
+      "vitamin": true,
+      "bbt": 97.5,
+      "bbtUnit": "F"
+    },
+    "2026-12-11": {
+      "vitamin": true,
+      "bbt": 97.8,
+      "bbtUnit": "F"
     },
     "2026-12-12": {
       "bbt": 98.1,
       "moods": [
         "calm"
-      ]
-    },
-    "2026-12-02": {
-      "vitamin": true
-    },
-    "2026-12-03": {
-      "vitamin": true
-    },
-    "2026-12-04": {
-      "vitamin": true
-    },
-    "2026-12-05": {
-      "vitamin": true
-    },
-    "2026-12-07": {
-      "vitamin": true
-    },
-    "2026-12-09": {
-      "vitamin": true
-    },
-    "2026-12-11": {
-      "vitamin": true
+      ],
+      "bbtUnit": "F"
     },
     "2026-12-13": {
-      "vitamin": true
+      "vitamin": true,
+      "bbt": 98.04,
+      "bbtUnit": "F"
     },
     "2026-12-14": {
-      "vitamin": true
+      "vitamin": true,
+      "bbt": 98.15,
+      "bbtUnit": "F"
     },
     "2026-12-15": {
-      "vitamin": true
+      "vitamin": true,
+      "bbt": 98.2,
+      "bbtUnit": "F"
     },
     "2026-12-16": {
-      "vitamin": true
+      "vitamin": true,
+      "bbt": 98.08,
+      "bbtUnit": "F"
     },
     "2026-12-17": {
-      "vitamin": true
+      "vitamin": true,
+      "bbt": 98.1,
+      "bbtUnit": "F"
+    },
+    "2026-12-18": {
+      "bbt": 97.98,
+      "bbtUnit": "F"
     },
     "2026-12-19": {
-      "vitamin": true
+      "vitamin": true,
+      "bbt": 98.04,
+      "bbtUnit": "F"
     },
     "2026-12-20": {
       "vitamin": true

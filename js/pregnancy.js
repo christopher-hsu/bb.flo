@@ -1,3 +1,4 @@
+import { tryingTrends, pregnancyTrends } from './trends.js';
 import { addDays, diffDays, getTodayISO, formatShortDate, formatFullDate, escapeHTML } from './utils.js';
 
 export function validDate(value) {
@@ -91,23 +92,15 @@ export function ttcCard(analysis, date, entry) {
 export function ttcHistory(analysis) {
   const {settings, logs, cycles} = analysis;
   if (!settings.ttcStart || settings.mode !== 'ttc') return '';
-  const today = getTodayISO();
+  const today = analysis.todayISO;
   const [y,m,d] = settings.ttcStart.split('-').map(Number);
   const [year,month,day] = today.split('-').map(Number);
   const months = Math.max(0, (year-y)*12 + month-m - Number(day < d));
-  const dates = Object.keys(logs).filter(d => d >= settings.ttcStart && d <= getTodayISO()).sort();
-  const rows = cycles.filter(c => !c.pregnancyGap && (!c.end || c.end >= settings.ttcStart) && c.start <= getTodayISO());
-  return `<section class="card"><h2 class="card-title">Trying since ${formatFullDate(settings.ttcStart)}</h2>
-    <p class="settings-row-desc">${months ? months + (months === 1 ? ' month' : ' months') : 'Less than a month'} · ${rows.length} ${rows.length === 1 ? 'cycle' : 'cycles'} tracked</p>
-    ${rows.slice().reverse().map(c => {
-      const tests = dates.filter(d => d >= c.start && (!c.end || d <= c.end) && logs[d].pregnancyTest);
-      const details = [...(c.lhPeakDate && c.lhPeakDate >= settings.ttcStart ? ['LH high or peak · ' + formatShortDate(c.lhPeakDate)] : []),
-        ...tests.map(d => formatShortDate(d) + ' · ' + escapeHTML(logs[d].pregnancyTest) + ' test')];
-      return `<div class="settings-row"><div class="settings-row-info">
-        <span class="settings-row-title">Cycle from ${formatShortDate(c.start)}</span>
-        <span class="settings-row-desc">${details.join('<br>') || 'No LH peak or pregnancy test logged'}</span>
-      </div></div>`;
-    }).join('')}</section>`;
+  const dates = Object.keys(logs).filter(d => d >= settings.ttcStart && d <= today).sort();
+  const rows = cycles.filter(c => !c.pregnancyGap && (!c.end || c.end >= settings.ttcStart) && c.start <= today);
+  const heading = `<h2 class="card-title">Trying since ${formatFullDate(settings.ttcStart)}</h2>
+    <p class="settings-row-desc">${months ? months + (months === 1 ? ' month' : ' months') : 'Less than a month'} · ${rows.length} ${rows.length === 1 ? 'cycle' : 'cycles'} tracked</p>`;
+  return tryingTrends(analysis, rows, dates, heading);
 }
 
 export function pregnancySummary(p, logs, math, symptoms) {
@@ -115,7 +108,7 @@ export function pregnancySummary(p, logs, math, symptoms) {
   const dates = Object.keys(logs).filter(d => {
     const e = logs[d];
     return d >= start && d <= (p.ended || getTodayISO()) &&
-      (e.vitamin || e.pregnancyTest || e.weight || e.doctor || e.note || e.symptoms?.length || e.moods?.length);
+      (e.bp || e.vitamin || e.pregnancyTest || e.weight || e.doctor || e.note || e.symptoms?.length || e.moods?.length);
   }).sort().reverse();
   return `<header class="top-header"><h1 class="page-title">${math ? 'Pregnancy dates' : 'History'}</h1></header>
     <section class="card"><h2 class="card-title">Due ${formatFullDate(p.due)}</h2>
@@ -124,16 +117,17 @@ export function pregnancySummary(p, logs, math, symptoms) {
         <button class="btn btn-sage" data-action="pregnancy-setup">Edit dates</button>` :
         `<span class="date-subtitle">${dates.length} ${dates.length === 1 ? 'day' : 'days'} logged since ${formatShortDate(start)}</span>`}
     </section>
-    ${math ? '' : dates.map(d => {
+    ${math ? '' : pregnancyTrends(start, logs, dates, symptoms, getTodayISO())}
+    ${math || !dates.length ? '' : `<details class="card trends"><summary>All daily entries</summary>${dates.map(d => {
       const e = logs[d];
-      const details = [e.vitamin && 'Prenatal vitamin', e.pregnancyTest && 'Test · ' + e.pregnancyTest,
+      const details = [e.bp && e.bp + ' mmHg', e.vitamin && 'Prenatal vitamin', e.pregnancyTest && 'Test · ' + e.pregnancyTest,
         e.weight && e.weight, ...(e.symptoms || []).map(id => symptoms.find(s => s.id === id)?.label || id), ...(e.moods || [])].filter(Boolean);
-      return `<section class="card"><div class="card-header">
+      return `<section class="trend-row"><div class="card-header">
         <h2 class="card-title">${formatShortDate(d)} · ${age(p,d).label}</h2>
         <button class="card-action sage" data-action="open-log" data-date="${d}">View log</button></div>
         <div class="settings-row-desc">${escapeHTML(details.join(' · '))}</div>
         ${e.doctor ? `<p class="log-note-preview"><strong>Doctor’s notes</strong><br>${escapeHTML(e.doctor)}</p>` : ''}
         ${e.note ? `<p class="log-note-preview">${escapeHTML(e.note)}</p>` : ''}
       </section>`;
-    }).join('')}`;
+    }).join('')}</details>`}`;
 }

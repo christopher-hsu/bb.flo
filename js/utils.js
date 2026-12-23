@@ -121,3 +121,14 @@ export function getStartOfWeek(iso, weekStartsOn = 0) {
   const diff = (dow - weekStartsOn + 7) % 7;
   return addDays(iso, -diff);
 }
+
+export function validPressure(value) {
+  return typeof value === 'string' && /^[1-9]\d{0,2}\/[1-9]\d{0,2}$/.test(value);
+}
+
+export function temperature(entry, unit) {
+  if (!entry.bbt) return null;
+  const value = Number(entry.bbt);
+  if (!entry.bbtUnit || entry.bbtUnit === unit) return value;
+  return Number((unit === 'C' ? (value - 32) / 1.8 : value * 1.8 + 32).toFixed(2));
+}

@@ -3,7 +3,7 @@
  * Pure functions with zero DOM dependencies so logic can be unit-tested in JavaScriptCore.
  */
 
-import { addDays, diffDays, clamp, formatShortDate } from './utils.js';
+import { temperature, addDays, diffDays, clamp, formatShortDate } from './utils.js';
 
 export const PERIOD_FLOWS = new Set(['light', 'medium', 'heavy']);
 
@@ -283,6 +283,7 @@ export function analyzeCycles(logs, settingsInput = {}, todayISO) {
   });
 
   return {
+    todayISO,
     logs,
     settings,
     periods,
@@ -429,6 +430,7 @@ export function getDayInfo(dateISO, analysis) {
         entry.intimacy ||
         entry.lhTest ||
         entry.pregnancyTest ||
+        entry.bp || entry.weight || entry.vitamin || entry.doctor ||
         entry.bbt !== undefined && entry.bbt !== null && entry.bbt !== '' ||
         (entry.symptoms && entry.symptoms.length > 0) ||
         (entry.moods && entry.moods.length > 0) ||
@@ -525,7 +527,7 @@ export function buildCSV(logs, settings) {
     'lh_test',
     'pregnancy_test',
     `bbt_${settings?.tempUnit || 'F'}`,
-    'note', 'prenatal_vitamin', 'weight', 'doctor_notes',
+    'note', 'prenatal_vitamin', 'weight', 'doctor_notes', 'blood_pressure_mmHg',
   ];
 
   const csvCell = (val) => {
@@ -552,8 +554,8 @@ export function buildCSV(logs, settings) {
         (e.moods || []).join('; '),
         e.lhTest || '',
         e.pregnancyTest || '',
-        e.bbt ?? '',
-        e.note || '', e.vitamin ? 'yes' : '', e.weight || '', e.doctor || '',
+        temperature(e, settings?.tempUnit || 'F') ?? '',
+        e.note || '', e.vitamin ? 'yes' : '', e.weight || '', e.doctor || '', e.bp || '',
       ]
         .map(csvCell)
         .join(',')
