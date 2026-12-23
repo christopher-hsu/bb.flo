@@ -1,0 +1,279 @@
+{
+  "app": "bb.flo",
+  "schemaVersion": 1,
+  "appVersion": "1.2.0",
+  "exportedAt": "2026-12-23T17:48:28.111Z",
+  "settings": {
+    "pregnancy": {
+      "started": "2026-12-10",
+      "due": "2027-08-18",
+      "cycleStart": "2026-11-11",
+      "lmp": "2026-11-11",
+      "confirmed": false
+    },
+    "pregnancies": [],
+    "ttcStart": "2026-08-19",
+    "mode": "ttc",
+    "defaultCycleLength": 28,
+    "defaultPeriodLength": 5,
+    "lutealLength": 14,
+    "manualOverride": false,
+    "postBirthControl": false,
+    "tempUnit": "F",
+    "onboarded": true,
+    "lastBackupAt": null,
+    "backupBannerDismissedAt": null,
+    "backupClockStartAt": "2026-12-23T17:48:28.111Z",
+    "backupReminderDays": 30,
+    "dismissedPeriodContinueFor": null,
+    "excludedCycleStarts": []
+  },
+  "logs": {
+    "2026-08-19": {
+      "flow": "medium",
+      "symptoms": [
+        "cramps"
+      ]
+    },
+    "2026-08-20": {
+      "flow": "heavy"
+    },
+    "2026-08-21": {
+      "flow": "medium"
+    },
+    "2026-08-22": {
+      "flow": "light"
+    },
+    "2026-08-23": {
+      "flow": "light"
+    },
+    "2026-08-30": {
+      "lhTest": "negative",
+      "mucus": "watery"
+    },
+    "2026-09-01": {
+      "lhTest": "peak",
+      "mucus": "egg_white"
+    },
+    "2026-09-03": {
+      "bbt": 98.1,
+      "moods": [
+        "calm"
+      ]
+    },
+    "2026-09-14": {
+      "pregnancyTest": "negative"
+    },
+    "2026-09-16": {
+      "flow": "medium",
+      "symptoms": [
+        "cramps"
+      ]
+    },
+    "2026-09-17": {
+      "flow": "heavy"
+    },
+    "2026-09-18": {
+      "flow": "medium"
+    },
+    "2026-09-19": {
+      "flow": "light"
+    },
+    "2026-09-20": {
+      "flow": "light"
+    },
+    "2026-09-27": {
+      "lhTest": "negative",
+      "mucus": "watery"
+    },
+    "2026-09-29": {
+      "lhTest": "peak",
+      "mucus": "egg_white"
+    },
+    "2026-10-01": {
+      "bbt": 98.1,
+      "moods": [
+        "calm"
+      ]
+    },
+    "2026-10-12": {
+      "pregnancyTest": "negative"
+    },
+    "2026-10-14": {
+      "flow": "medium",
+      "symptoms": [
+        "cramps"
+      ]
+    },
+    "2026-10-15": {
+      "flow": "heavy"
+    },
+    "2026-10-16": {
+      "flow": "medium"
+    },
+    "2026-10-17": {
+      "flow": "light"
+    },
+    "2026-10-18": {
+      "flow": "light"
+    },
+    "2026-10-25": {
+      "lhTest": "negative",
+      "mucus": "watery"
+    },
+    "2026-10-27": {
+      "lhTest": "peak",
+      "mucus": "egg_white"
+    },
+    "2026-10-29": {
+      "bbt": 98.1,
+      "moods": [
+        "calm"
+      ]
+    },
+    "2026-11-09": {
+      "pregnancyTest": "negative"
+    },
+    "2026-11-11": {
+      "flow": "medium",
+      "symptoms": [
+        "cramps"
+      ],
+      "vitamin": true
+    },
+    "2026-11-12": {
+      "flow": "heavy",
+      "vitamin": true
+    },
+    "2026-11-13": {
+      "flow": "medium",
+      "vitamin": true
+    },
+    "2026-11-14": {
+      "flow": "light"
+    },
+    "2026-11-15": {
+      "flow": "light",
+      "vitamin": true
+    },
+    "2026-11-22": {
+      "lhTest": "negative",
+      "mucus": "watery",
+      "vitamin": true
+    },
+    "2026-11-24": {
+      "lhTest": "peak",
+      "mucus": "egg_white",
+      "vitamin": true
+    },
+    "2026-11-26": {
+      "bbt": 98.1,
+      "moods": [
+        "calm"
+      ]
+    },
+    "2026-11-16": {
+      "vitamin": true
+    },
+    "2026-11-17": {
+      "vitamin": true
+    },
+    "2026-11-18": {
+      "vitamin": true
+    },
+    "2026-11-19": {
+      "vitamin": true
+    },
+    "2026-11-21": {
+      "vitamin": true
+    },
+    "2026-11-23": {
+      "vitamin": true
+    },
+    "2026-11-25": {
+      "vitamin": true
+    },
+    "2026-11-27": {
+      "vitamin": true
+    },
+    "2026-11-28": {
+      "vitamin": true
+    },
+    "2026-11-29": {
+      "vitamin": true
+    },
+    "2026-11-30": {
+      "vitamin": true
+    },
+    "2026-12-01": {
+      "vitamin": true
+    },
+    "2026-12-03": {
+      "vitamin": true
+    },
+    "2026-12-04": {
+      "vitamin": true
+    },
+    "2026-12-05": {
+      "vitamin": true
+    },
+    "2026-12-06": {
+      "vitamin": true
+    },
+    "2026-12-07": {
+      "vitamin": true
+    },
+    "2026-12-09": {
+      "vitamin": true
+    },
+    "2026-12-10": {
+      "vitamin": true,
+      "pregnancyTest": "positive"
+    },
+    "2026-12-11": {
+      "vitamin": true
+    },
+    "2026-12-12": {
+      "vitamin": true
+    },
+    "2026-12-13": {
+      "vitamin": true
+    },
+    "2026-12-15": {
+      "vitamin": true
+    },
+    "2026-12-16": {
+      "vitamin": true
+    },
+    "2026-12-17": {
+      "vitamin": true,
+      "weight": "135 lb",
+      "doctor": "Sample visit — ask about the next ultrasound.",
+      "symptoms": [
+        "fatigue"
+      ]
+    },
+    "2026-12-18": {
+      "vitamin": true
+    },
+    "2026-12-19": {
+      "vitamin": true
+    },
+    "2026-12-21": {
+      "vitamin": true
+    },
+    "2026-12-22": {
+      "vitamin": true,
+      "symptoms": [
+        "nausea",
+        "aversions"
+      ],
+      "moods": [
+        "calm"
+      ]
+    },
+    "2026-12-23": {
+      "note": "Fictional bb.flo test entry."
+    }
+  }
+}
