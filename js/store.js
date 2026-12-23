@@ -237,10 +237,8 @@ export async function shareOrDownloadFile(content, filename, mimeType) {
   ) {
     try {
       if (navigator.canShare({ files: [file] })) {
-        await navigator.share({
-          files: [file],
-          title: filename,
-        });
+        // Pass ONLY `files` — including `title` makes iOS Share Sheet treat it as 2 items!
+        await navigator.share({ files: [file] });
         return { method: 'share' };
       }
     } catch (err) {
