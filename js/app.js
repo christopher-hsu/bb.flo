@@ -1152,12 +1152,24 @@ function renderMathView() {
 }
 
 function renderSettingsView() {
+  const analysis = appState.analysis;
   const { settings } = appState.data;
   const isTTC = settings.mode === 'ttc';
   const logCount = Object.keys(appState.data.logs).length;
   const lastBackupText = settings.lastBackupAt
     ? `Last backup: ${new Date(settings.lastBackupAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`
     : 'No backup saved yet';
+
+  const cyclePrefDesc = analysis.usingDefaults
+    ? 'In use until you complete 1 cycle'
+    : `Currently using your logged avg: ${analysis.avgCycleLength}d`;
+  const periodPrefDesc = analysis.includedPeriodsForAvg.length === 0
+    ? 'In use until you log a period'
+    : `Currently using your logged avg: ${analysis.avgPeriodLength}d`;
+  const suggestTurnOffPostBC =
+    settings.postBirthControl &&
+    (analysis.includedCompletedCount >= 6 ||
+      (analysis.includedCompletedCount >= 3 && analysis.cycleVariability <= 7));
 
   viewRoot.innerHTML = `
     <header class="top-header">
@@ -1182,8 +1194,8 @@ function renderSettingsView() {
     <section class="card">
       <div class="settings-row">
         <div class="settings-row-info">
-          <span class="settings-row-title">Default cycle length</span>
-          <span class="settings-row-desc">Used until you have logged cycles</span>
+          <span class="settings-row-title">Fallback cycle length</span>
+          <span class="settings-row-desc" ${!analysis.usingDefaults ? 'style="color: var(--sage-deep); font-weight: 600;"' : ''}>${escapeHTML(cyclePrefDesc)}</span>
         </div>
         <div class="stepper">
           <button type="button" class="stepper-btn" data-action="step-setting" data-key="defaultCycleLength" data-delta="-1" aria-label="Decrease">−</button>
@@ -1194,8 +1206,8 @@ function renderSettingsView() {
 
       <div class="settings-row">
         <div class="settings-row-info">
-          <span class="settings-row-title">Default period length</span>
-          <span class="settings-row-desc">Typical days of bleeding</span>
+          <span class="settings-row-title">Fallback period length</span>
+          <span class="settings-row-desc" ${analysis.includedPeriodsForAvg.length > 0 ? 'style="color: var(--sage-deep); font-weight: 600;"' : ''}>${escapeHTML(periodPrefDesc)}</span>
         </div>
         <div class="stepper">
           <button type="button" class="stepper-btn" data-action="step-setting" data-key="defaultPeriodLength" data-delta="-1" aria-label="Decrease">−</button>
@@ -1207,7 +1219,7 @@ function renderSettingsView() {
       <div class="settings-row">
         <div class="settings-row-info">
           <span class="settings-row-title">Luteal phase</span>
-          <span class="settings-row-desc">Days from ovulation to period (avg 14)</span>
+          <span class="settings-row-desc">Ovulation to period · Leave at 14 if unsure</span>
         </div>
         <div class="stepper">
           <button type="button" class="stepper-btn" data-action="step-setting" data-key="lutealLength" data-delta="-1" aria-label="Decrease">−</button>
@@ -1219,13 +1231,21 @@ function renderSettingsView() {
       <div class="settings-row">
         <div class="settings-row-info">
           <span class="settings-row-title">Recently off birth control</span>
-          <span class="settings-row-desc">Adds gentle post-BC variability notes</span>
+          <span class="settings-row-desc">First 3–6 cycles off BC · Notes only</span>
         </div>
         <label class="switch">
           <input type="checkbox" data-action="toggle-setting" data-key="postBirthControl" ${settings.postBirthControl ? 'checked' : ''} />
           <span class="switch-slider"></span>
         </label>
       </div>
+      ${suggestTurnOffPostBC ? `
+        <div class="phase-row" style="background: var(--sage-soft); margin: 4px 0 8px;">
+          <span class="phase-row-rule" style="color: var(--sage-deep); text-align: left;">
+            ${analysis.includedCompletedCount} cycles logged — looks settled!
+          </span>
+          <button type="button" class="btn btn-outline btn-sm" style="min-height: 30px; padding: 4px 10px; font-size: 12px;" data-action="turn-off-post-bc">Turn off</button>
+        </div>
+      ` : ''}
 
       <div class="settings-row">
         <div class="settings-row-info">
@@ -1237,6 +1257,9 @@ function renderSettingsView() {
           <button type="button" class="seg-btn ${settings.tempUnit === 'C' ? 'active' : ''}" data-action="set-temp-unit" data-unit="C">°C</button>
         </div>
       </div>
+      <p class="settings-row-desc" style="margin: 10px 2px 0;">
+        Fallback lengths are only placeholders before you have logged history — your real averages always take over automatically. <strong>Luteal phase:</strong> most people leave this at <strong>14 days</strong> unless LH tests or BBT consistently show otherwise.
+      </p>
     </section>
 
     <div class="settings-group-label">Backup & Privacy (On-Device)</div>
@@ -1729,6 +1752,13 @@ async function handleAction(el) {
       appState.data.settings.tempUnit = el.getAttribute('data-unit');
       await persist();
       renderActiveView();
+      break;
+    }
+    case 'turn-off-post-bc': {
+      appState.data.settings.postBirthControl = false;
+      await persist();
+      renderActiveView();
+      showToast('Post-BC notes turned off');
       break;
     }
     case 'set-backup-reminder': {
