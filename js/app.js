@@ -328,10 +328,10 @@ function renderTodayView() {
   let metaClass = '';
 
   if (!analysis.currentCycle) {
-    eyebrow = settings.pregnancies.length || settings.postBirthControl ? 'Cycle tracking' : 'Welcome';
+    eyebrow = settings.pregnancies.length || settings.birthControlStopped ? 'Cycle tracking' : 'Welcome';
     mainText = 'Ready to begin';
     mainCompact = true;
-    subText = settings.pregnancies.length || (settings.postBirthControl && settings.birthControlStopped)
+    subText = settings.pregnancies.length || settings.birthControlStopped
       ? 'Log your next period when it starts' : 'Log your last period start date';
     metaPill = '100% private · On this phone';
   } else if (dayInfo.isActualPeriod) {
@@ -464,7 +464,7 @@ function renderTodayView() {
     }
     if (!isTTC && dayInfo.isFertile && !dayInfo.isOvulation && selDate === today) subText = 'Est. fertile window';
     if (!isTTC && estimate) footnote = dayInfo.isActualPeriod ? 'Next start · ' + estimate.date + ' · ' + estimate.basis : estimate.basis;
-    if (settings.postBirthControl) {
+    if (analysis.showAdjustmentNote) {
       footnote += ' · Timing can vary';
     }
   }
@@ -893,7 +893,8 @@ function renderHistoryView() {
               </div>
               ${c.beforeStop ? '<span class="date-subtitle">Before stop date · excluded from averages</span>' : c.pregnancyGap ? '<span class="date-subtitle">Pregnancy · excluded from averages</span>' : !c.isCurrent ? `
                 <div class="cycle-item-footer">
-                  <span>${c.excluded ? 'Excluded from average' : 'Included in average'}</span>
+                  <span>${c.excluded ? 'Excluded from averages' : analysis.manualOverride ? 'Using manual lengths' :
+                    analysis.recentCyclesForAvg.includes(c) ? 'In cycle average' : 'Outside the last 6 cycles'}</span>
                   <button type="button" class="cycle-toggle-btn" data-action="toggle-exclude-cycle" data-start="${c.start}">
                     ${c.excluded ? 'Include' : 'Exclude outlier'}
                   </button>
@@ -979,9 +980,9 @@ function renderHistoryView() {
       </div>
     </section>
 
-    ${analysis.settings.postBirthControl && (analysis.settings.birthControlStopped || analysis.settings.birthControlMethod) ? `
+    ${(analysis.settings.birthControlStopped || analysis.settings.birthControlMethod) ? `
       <div class="card settings-row-desc">
-        <strong>Stopped birth control</strong> · ${escapeHTML([analysis.settings.birthControlMethod,
+        <strong>Birth control history</strong> · ${escapeHTML([analysis.settings.birthControlMethod,
           analysis.settings.birthControlStopped && formatFullDate(analysis.settings.birthControlStopped)].filter(Boolean).join(' · '))}
       </div>` : ''}
     ${chartHTML ? `
@@ -998,7 +999,7 @@ function renderHistoryView() {
 
     ${patternsHTML}
 
-    ${cycles.length ? `<details class="card trends"><summary>Cycle details · ${cycles.length}</summary>${cyclesListHTML}</details>` : cyclesListHTML}
+    ${cycles.length ? `<details class="card trends"><summary>Cycle details · ${cycles.length}</summary><p>Each new period completes a cycle. The automatic average uses the latest 6 eligible cycles, including irregular ones unless you exclude them.</p>${cyclesListHTML}</details>` : cyclesListHTML}
     ${analysis.settings.pregnancies.map(p => `<section class="card">
       <h2 class="card-title">Pregnancy tracking</h2>
       <p class="settings-row-desc">${formatFullDate(p.started)} – ${formatFullDate(p.ended)} · Logs saved in Calendar</p>
@@ -1176,7 +1177,7 @@ function renderMathView() {
         <h2 class="formula-title">Average cycle length</h2>
       </div>
       ${cycleEqHTML}
-      ${settings.postBirthControl && settings.birthControlStopped ? `<p class="formula-explain">Averages include only cycles and periods starting on or after ${formatFullDate(settings.birthControlStopped)}.</p>` : ''}
+      ${settings.birthControlStopped ? `<p class="formula-explain">Averages include only cycles and periods starting on or after ${formatFullDate(settings.birthControlStopped)}.</p>` : ''}
       <p class="formula-explain">
         Rolling average of up to your last <strong>6 completed, non-excluded cycles</strong> (rounded, clamped 18–60d). Cycles under 21d or over 45d are flagged as unusual so you can exclude outliers in History${excludedCount > 0 ? ` — currently excluding ${excludedCount}` : ''}.
       </p>
@@ -1280,11 +1281,6 @@ function renderSettingsView() {
     : hasLoggedPeriods
       ? `Calculated from ${analysis.includedPeriodsForAvg.length} logged ${analysis.includedPeriodsForAvg.length === 1 ? 'period' : 'periods'}`
       : 'Default until you log a period';
-  const suggestTurnOffPostBC =
-    settings.postBirthControl &&
-    (analysis.includedCompletedCount >= 6 ||
-      (analysis.includedCompletedCount >= 3 && analysis.cycleVariability <= 7));
-
   viewRoot.innerHTML = `
     <header class="top-header">
       <h1 class="page-title">Settings</h1>
@@ -1367,38 +1363,6 @@ function renderSettingsView() {
 
       <div class="settings-row">
         <div class="settings-row-info">
-          <span class="settings-row-title">Recently off birth control</span>
-          <span class="settings-row-desc">Add a stop date to start a new baseline</span>
-        </div>
-        <label class="switch">
-          <input type="checkbox" data-action="toggle-setting" aria-label="Recently off birth control" data-key="postBirthControl" ${settings.postBirthControl ? 'checked' : ''} />
-          <span class="switch-slider"></span>
-        </label>
-      </div>
-      ${settings.postBirthControl ? `
-        <div class="settings-btn-stack bc-fields">
-          <label class="settings-row-title">Date stopped (optional)
-            <input class="input-field" type="date" data-action="bc-date" max="${getTodayISO()}" value="${settings.birthControlStopped || ''}">
-          </label>
-          <label class="settings-row-title">Method (optional)
-            <select class="input-field" data-action="bc-method">
-              <option value="">Not specified</option>
-              ${BIRTH_CONTROL_METHODS.map(m => `<option ${settings.birthControlMethod === m ? 'selected' : ''}>${m}</option>`).join('')}
-            </select>
-          </label>
-          <p class="settings-row-desc">With a stop date, averages use only cycles and periods that started on or after it. Earlier logs stay in History. Turn this off to include them again. The method is for your records.</p>
-        </div>` : ''}
-      ${suggestTurnOffPostBC ? `
-        <div class="phase-row" style="background: var(--sage-soft); margin: 4px 0 8px;">
-          <span class="phase-row-rule" style="color: var(--sage-deep); text-align: left;">
-            ${analysis.includedCompletedCount} cycles logged. You can keep this setting as long as it helps.
-          </span>
-          <button type="button" class="btn btn-outline btn-sm" style="min-height: 30px; padding: 4px 10px; font-size: 12px;" data-action="turn-off-post-bc">Turn off</button>
-        </div>
-      ` : ''}
-
-      <div class="settings-row">
-        <div class="settings-row-info">
           <span class="settings-row-title">Temperature unit</span>
           <span class="settings-row-desc">For optional BBT logging</span>
         </div>
@@ -1421,6 +1385,21 @@ function renderSettingsView() {
       </p>
     </section>
 
+    <div class="settings-group-label">Birth control history</div>
+    <section class="card settings-btn-stack bc-fields">
+      <label class="settings-row-title">Date stopped (optional)
+        <input class="input-field" type="date" data-action="bc-date" max="${getTodayISO()}" value="${settings.birthControlStopped || ''}">
+      </label>
+      <label class="settings-row-title">Method (optional)
+        <select class="input-field" data-action="bc-method">
+          <option value="">Not specified</option>
+          ${BIRTH_CONTROL_METHODS.map(m => `<option ${settings.birthControlMethod === m ? 'selected' : ''}>${m}</option>`).join('')}
+        </select>
+      </label>
+      <p class="settings-row-desc">Averages start with cycles and periods that began on or after this date. Earlier logs stay in History. The method is for your records.</p>
+      <p class="settings-row-desc">Your cycle average uses up to 6 completed cycles. As new cycles finish, older ones drop out automatically.</p>
+      ${settings.birthControlStopped ? '<button class="card-action" data-action="clear-bc-date">Clear stop date</button>' : ''}
+    </section>
     `}
     <div class="settings-group-label">Backup & Privacy (On-Device)</div>
     <section class="card">
@@ -1570,7 +1549,6 @@ function openOnboardingModal() {
     draft: {
       mode: appState.data.settings.mode || 'track',
       lastPeriodStart: '',
-      postBirthControl: false,
       defaultCycleLength: appState.data.settings.defaultCycleLength || 28,
     },
   };
@@ -1823,16 +1801,7 @@ function renderModal() {
             <input id="onboard-last-period" type="date" max="${getTodayISO()}" class="input-field" value="${escapeHTML(draft.lastPeriodStart)}" />
           </div>
 
-          <div class="settings-row" style="padding: 8px 0;">
-            <div class="settings-row-info">
-              <span class="settings-row-title">Recently stopped birth control</span>
-              <span class="settings-row-desc">Cycles can vary while settling in</span>
-            </div>
-            <label class="switch">
-              <input id="onboard-post-bc" type="checkbox" ${draft.postBirthControl ? 'checked' : ''} />
-              <span class="switch-slider"></span>
-            </label>
-          </div>
+          <p class="settings-row-desc">You can add a birth control stop date later in Settings.</p>
         </div>
 
         <div class="sheet-footer">
@@ -2150,13 +2119,12 @@ async function handleAction(el) {
       renderActiveView();
       break;
     }
-    case 'turn-off-post-bc': {
-      appState.data.settings.postBirthControl = false;
+    case 'clear-bc-date':
+      settings.birthControlStopped = null;
       await persist();
       renderActiveView();
-      showToast('Post-BC notes turned off');
+      showToast('Date cleared. Earlier cycles are eligible again.');
       break;
-    }
     case 'toggle-manual-override': {
       const next = !Boolean(appState.data.settings.manualOverride);
       if (next) {
@@ -2375,15 +2343,13 @@ async function handleAction(el) {
       appState.data.settings.excludedCycleStarts = [...list];
       await persist();
       renderHistoryView();
-      showToast(list.has(start) ? 'Excluded from average' : 'Included in average');
+      showToast(list.has(start) ? 'Excluded from averages' : 'Exclusion removed');
       break;
     }
     case 'onboard-mode': {
       if (!appState.modal || appState.modal.type !== 'onboarding') return;
       const dateInput = document.getElementById('onboard-last-period');
-      const bcInput = document.getElementById('onboard-post-bc');
       if (dateInput) appState.modal.draft.lastPeriodStart = dateInput.value;
-      if (bcInput) appState.modal.draft.postBirthControl = bcInput.checked;
       appState.modal.draft.mode = el.getAttribute('data-mode');
       renderModal();
       break;
@@ -2391,12 +2357,9 @@ async function handleAction(el) {
     case 'finish-onboarding': {
       if (!appState.modal || appState.modal.type !== 'onboarding') return;
       const dateInput = document.getElementById('onboard-last-period');
-      const bcInput = document.getElementById('onboard-post-bc');
       const lastPeriodStart = dateInput ? dateInput.value : '';
-      const postBirthControl = bcInput ? bcInput.checked : false;
 
       appState.data.settings.mode = appState.modal.draft.mode;
-      appState.data.settings.postBirthControl = postBirthControl;
       appState.data.settings.onboarded = true;
 
       if (lastPeriodStart && /^\d{4}-\d{2}-\d{2}$/.test(lastPeriodStart)) {
@@ -2548,12 +2511,6 @@ async function handleSettingChange(e) {
     appState.data.settings.ttcStart = target.value;
     await persist();
     return;
-  }
-  if (target.getAttribute('data-action') === 'toggle-setting') {
-    const key = target.getAttribute('data-key');
-    appState.data.settings[key] = target.checked;
-    await persist();
-    renderActiveView();
   }
 }
 document.addEventListener('change', e => handleSettingChange(e).catch(reportSaveError));

@@ -1101,51 +1101,6 @@ button:active {
   font-weight: 650;
 }
 
-/* iOS Toggle Switch */
-.switch {
-  position: relative;
-  display: inline-block;
-  width: 48px;
-  height: 28px;
-  flex-shrink: 0;
-}
-
-.switch input {
-  opacity: 0;
-  width: 0;
-  height: 0;
-}
-
-.switch-slider {
-  position: absolute;
-  inset: 0;
-  cursor: pointer;
-  background: #DDD4CC;
-  border-radius: var(--radius-pill);
-  transition: background 0.2s ease;
-}
-
-.switch-slider::before {
-  content: '';
-  position: absolute;
-  width: 22px;
-  height: 22px;
-  left: 3px;
-  top: 3px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.14);
-  transition: transform 0.2s ease;
-}
-
-.switch input:checked + .switch-slider {
-  background: var(--sage);
-}
-
-.switch input:checked + .switch-slider::before {
-  transform: translateX(20px);
-}
-
 .settings-btn-stack {
   display: flex;
   flex-direction: column;
@@ -1928,12 +1883,6 @@ button:active {
 .milestone-label + input { min-width: 0; max-width: 100%; }
 #milestone-error { color: var(--rose-deep); }
 
-.bc-fields {
-  padding: 12px;
-  background: var(--bg);
-  border-radius: var(--radius-sm);
-  margin-bottom: 10px;
-}
 .bc-fields p { margin: 0; }
 .bc-fields label { min-width: 0; }
 .bc-fields select { appearance: auto; }

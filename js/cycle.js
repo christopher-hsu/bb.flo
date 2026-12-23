@@ -20,7 +20,6 @@ export const DEFAULT_SETTINGS = {
   defaultPeriodLength: 5,
   lutealLength: 14,
   manualOverride: false, // true = use defaultCycleLength & defaultPeriodLength instead of rolling average
-  postBirthControl: false,
   birthControlStopped: null,
   birthControlMethod: '',
   tempUnit: 'F', // 'F' | 'C'
@@ -145,7 +144,7 @@ export function analyzeCycles(logs, settingsInput = {}, todayISO) {
   for (const c of cycles) {
     c.pregnancyGap = settings.pregnancies.some(p =>
       (c.start < p.ended || c.start === p.cycleStart) && (!c.end || c.end >= p.started));
-    c.beforeStop = Boolean(settings.postBirthControl && settings.birthControlStopped &&
+    c.beforeStop = Boolean(settings.birthControlStopped &&
       c.start < settings.birthControlStopped);
     if (c.pregnancyGap || c.beforeStop) c.excluded = true;
   }
@@ -154,6 +153,7 @@ export function analyzeCycles(logs, settingsInput = {}, todayISO) {
   // Prefer up to the last 6 included completed cycles
   const recentForCycleAvg = includedCompleted.slice(-6);
 
+  const showAdjustmentNote = Boolean(settings.birthControlStopped && includedCompleted.length < 6);
   const manualOverride = Boolean(settings.manualOverride);
 
   const avgCycleLength =
@@ -304,6 +304,7 @@ export function analyzeCycles(logs, settingsInput = {}, todayISO) {
     periods,
     cycles,
     completedCycles,
+    showAdjustmentNote,
     recentCyclesForAvg: recentForCycleAvg,
     includedPeriodsForAvg: includedPeriods,
     excludedCount: completedCycles.filter((c) => c.excluded).length,
@@ -496,8 +497,8 @@ export function buildDoctorSummary(analysis) {
   const lines = [];
   lines.push('bb.flo — Cycle Summary');
   lines.push('======================');
-  if (settings.postBirthControl) {
-    lines.push(['Recently stopped birth control', settings.birthControlMethod,
+  if (settings.birthControlStopped || settings.birthControlMethod) {
+    lines.push(['Birth control history', settings.birthControlMethod,
       settings.birthControlStopped].filter(Boolean).join(' · '));
   }
   lines.push(`Mode: ${settings.mode === 'ttc' ? 'Trying to conceive' : 'Tracking cycle'}`);

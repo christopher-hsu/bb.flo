@@ -1,7 +1,7 @@
 {
   "app": "bb.flo",
   "schemaVersion": 1,
-  "appVersion": "1.5.0",
+  "appVersion": "1.5.1",
   "exportedAt": "2026-12-23T17:48:28.108Z",
   "settings": {
     "pregnancy": null,
@@ -12,7 +12,6 @@
     "defaultPeriodLength": 5,
     "lutealLength": 14,
     "manualOverride": false,
-    "postBirthControl": true,
     "birthControlStopped": "2026-06-20",
     "birthControlMethod": "Pill",
     "tempUnit": "F",
