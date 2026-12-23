@@ -1201,9 +1201,9 @@ button:active {
   width: 100%;
   max-width: 480px;
   height: calc(var(--tab-bar-height) + var(--safe-bottom));
-  padding: 8px 12px calc(var(--safe-bottom) + 6px);
+  padding: 8px 6px calc(var(--safe-bottom) + 6px);
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   background: rgba(255, 253, 251, 0.88);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
@@ -1216,19 +1216,19 @@ button:active {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 3px;
   color: var(--text-muted);
   border-radius: 14px;
   transition: color 0.16s ease;
 }
 
 .tab-btn .icon {
-  width: 22px;
-  height: 22px;
+  width: 21px;
+  height: 21px;
 }
 
 .tab-label {
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 600;
   letter-spacing: 0.01em;
 }
@@ -1559,4 +1559,214 @@ button:active {
   height: 1px;
   overflow: hidden;
   clip: rect(0 0 0 0);
+}
+
+/* Deep-link pill to Math tab */
+.dive-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 10px;
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--sage-deep);
+  background: var(--sage-soft);
+  border: 1px solid rgba(92, 142, 117, 0.22);
+  position: relative;
+  z-index: 1;
+}
+
+.dive-link .icon {
+  width: 13px;
+  height: 13px;
+}
+
+/* Math / How It's Calculated Tab */
+.formula-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  padding: 15px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.formula-step {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.formula-num {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--rose-soft);
+  color: var(--rose-deep);
+  font-size: 12px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.formula-num.sage {
+  background: var(--sage-soft);
+  color: var(--sage-deep);
+}
+
+.formula-num.honey {
+  background: var(--honey-soft);
+  color: #8F5C24;
+}
+
+.formula-title {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.formula-box {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text);
+  overflow-x: auto;
+}
+
+.formula-result {
+  font-weight: 700;
+  color: var(--rose-deep);
+}
+
+.formula-result.sage {
+  color: var(--sage-deep);
+}
+
+.formula-result.honey {
+  color: #966127;
+}
+
+.formula-explain {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.48;
+  color: var(--text-secondary);
+}
+
+.phase-table {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 2px;
+}
+
+.phase-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 11px;
+  background: var(--bg);
+  font-size: 12.5px;
+}
+
+.phase-row-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 650;
+  color: var(--text);
+}
+
+.phase-row-rule {
+  color: var(--text-secondary);
+  text-align: right;
+  font-size: 12px;
+}
+
+/* Upcoming predicted periods list */
+.upcoming-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.upcoming-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 13px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.upcoming-dates {
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--text);
+}
+
+.upcoming-sub {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+
+.upcoming-away {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--rose-deep);
+  background: var(--rose-soft);
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  white-space: nowrap;
+}
+
+/* Pattern rows inside History */
+.pattern-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 13.5px;
+}
+
+.pattern-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.pattern-name {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.pattern-count {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: var(--surface-soft);
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  white-space: nowrap;
+}
+
+.btn:disabled, .btn.is-disabled {
+  opacity: 0.48;
 }

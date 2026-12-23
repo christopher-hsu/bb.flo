@@ -9,6 +9,7 @@ import {
   getPhaseInsight,
   buildDoctorSummary,
   buildCSV,
+  buildSymptomPatterns,
   isPeriodFlow,
 } from './cycle.js';
 import {
@@ -409,12 +410,37 @@ function renderTodayView() {
     }
   }
 
-  // Context-aware primary button
-  const primaryActionBtn = dayInfo.isActualPeriod
-    ? `<button type="button" class="btn btn-primary" data-action="open-log" data-date="${selDate}">${icons.edit()} Edit flow</button>`
-    : `<button type="button" class="btn btn-primary" data-action="quick-period-start" data-date="${selDate}">${icons.dropFilled()} Log period</button>`;
+  // Context-aware primary & secondary buttons (includes smart "Period ended" action!)
+  const activePeriod = analysis.periods.find((p) => selDate >= p.start && selDate <= p.end);
+  const periodDayNum = activePeriod ? diffDays(activePeriod.start, selDate) + 1 : 0;
+  const yesterdayISO = addDays(selDate, -1);
+  const yesterdayInfo = getDayInfo(yesterdayISO, analysis);
+  const canAskPeriodContinue =
+    !dayInfo.isActualPeriod &&
+    yesterdayInfo.isActualPeriod &&
+    analysis.currentCycle &&
+    diffDays(analysis.currentCycle.start, selDate) >= 1 &&
+    diffDays(analysis.currentCycle.start, selDate) <= 7 &&
+    settings.dismissedPeriodContinueFor !== analysis.currentCycle.start;
 
-  const secondaryActionBtn = `<button type="button" class="btn btn-secondary" data-action="open-log" data-date="${selDate}">${icons.plus()} Daily log</button>`;
+  let primaryActionBtn;
+  let secondaryActionBtn;
+  let extraActionHTML = '';
+
+  if (dayInfo.isActualPeriod && periodDayNum > 1) {
+    primaryActionBtn = `<button type="button" class="btn btn-primary" data-action="open-log" data-date="${selDate}">${icons.edit()} Edit flow</button>`;
+    secondaryActionBtn = `<button type="button" class="btn btn-outline" data-action="end-period" data-date="${selDate}">${icons.check()} Period ended</button>`;
+    extraActionHTML = `<button type="button" class="muted-link" style="margin-top:6px; position:relative; z-index:1;" data-action="open-log" data-date="${selDate}">Log symptoms, mood, or note</button>`;
+  } else if (dayInfo.isActualPeriod) {
+    primaryActionBtn = `<button type="button" class="btn btn-primary" data-action="open-log" data-date="${selDate}">${icons.edit()} Edit flow</button>`;
+    secondaryActionBtn = `<button type="button" class="btn btn-secondary" data-action="open-log" data-date="${selDate}">${icons.plus()} Daily log</button>`;
+  } else if (canAskPeriodContinue) {
+    primaryActionBtn = `<button type="button" class="btn btn-primary" data-action="quick-period-start" data-date="${selDate}">${icons.dropFilled()} Still on period</button>`;
+    secondaryActionBtn = `<button type="button" class="btn btn-outline" data-action="mark-period-ended" data-date="${yesterdayISO}">${icons.check()} Period ended</button>`;
+  } else {
+    primaryActionBtn = `<button type="button" class="btn btn-primary" data-action="quick-period-start" data-date="${selDate}">${icons.dropFilled()} Log period</button>`;
+    secondaryActionBtn = `<button type="button" class="btn btn-secondary" data-action="open-log" data-date="${selDate}">${icons.plus()} Daily log</button>`;
+  }
 
   // Snapshot pills for selected date
   const entry = dayInfo.entry || {};
@@ -448,10 +474,10 @@ function renderTodayView() {
     snapshotPills.push(`<span class="chip">${escapeHTML(labelFor(MOOD_OPTIONS, m))}</span>`);
   });
 
-  // Backup reminder banner (default: every 2 weeks; configurable in Settings: Off / 2 wks / 1 mo)
+  // Backup reminder banner (default: monthly; configurable in Settings: Off / 2 wks / 1 mo)
   const logCount = Object.keys(appState.data.logs).length;
   const reminderDays =
-    settings.backupReminderDays === undefined ? 14 : Number(settings.backupReminderDays);
+    settings.backupReminderDays === undefined ? 30 : Number(settings.backupReminderDays);
   const backupRefISO = settings.lastBackupAt || settings.backupClockStartAt;
   const daysSinceBackupRef = backupRefISO
     ? Math.floor((Date.now() - new Date(backupRefISO).getTime()) / 86400000)
@@ -504,8 +530,12 @@ function renderTodayView() {
         ${primaryActionBtn}
         ${secondaryActionBtn}
       </div>
+      ${extraActionHTML}
 
       ${footnote ? `<div class="hero-footnote">${escapeHTML(footnote)}</div>` : ''}
+      <button type="button" class="dive-link" data-action="go-math">
+        ${icons.math()} See how this is calculated ${icons.arrowRight()}
+      </button>
     </section>
 
     ${showBackupBanner ? `
@@ -665,6 +695,36 @@ function renderCalendarView() {
         ${entry.note ? `<p class="log-note-preview">"${escapeHTML(entry.note)}"</p>` : ''}
       ` : `<div class="date-subtitle">No symptoms or flow logged for this day.</div>`}
     </section>
+
+    ${analysis.predictedPeriods.length > 0 ? `
+      <section class="card">
+        <div class="card-header" style="margin-bottom: 10px;">
+          <h2 class="card-title">Next 3 predicted periods</h2>
+          <button type="button" class="card-action sage" data-action="go-math">See math</button>
+        </div>
+        <div class="upcoming-list">
+          ${analysis.predictedPeriods.slice(0, 3).map((p, idx) => {
+            const away = diffDays(today, p.start);
+            const awayLabel = away < 0 ? `${Math.abs(away)}d late` : away === 0 ? 'Today' : `in ${away}d`;
+            const fw = analysis.fertileWindows.find((f) => f.start > addDays(p.start, -22) && f.end < p.start);
+            const sub = idx === 0 && analysis.currentFertile
+              ? `Est. ovulation ~${formatShortDate(analysis.currentFertile.ovulation)}`
+              : fw
+                ? `Fertile window ~${formatShortDate(fw.start)} – ${formatShortDate(fw.end)}`
+                : `${analysis.avgPeriodLength}d period est.`;
+            return `
+              <button type="button" class="upcoming-item" style="width:100%; text-align:left;" data-action="cal-select-date" data-date="${p.start}">
+                <div>
+                  <div class="upcoming-dates">${escapeHTML(formatShortDate(p.start))} – ${escapeHTML(formatShortDate(p.end))}</div>
+                  <div class="upcoming-sub">${escapeHTML(sub)}</div>
+                </div>
+                <span class="upcoming-away">${escapeHTML(awayLabel)}</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      </section>
+    ` : ''}
   `;
 }
 
@@ -773,11 +833,64 @@ function renderHistoryView() {
       </div>`;
 
   const chartHTML = renderHistoryChartSVG(cycles, avgCycleLength);
+  const patterns = buildSymptomPatterns(analysis);
+  const hasPatterns =
+    patterns.topPeriodSymptoms.length > 0 ||
+    patterns.topOverallSymptoms.length > 0 ||
+    patterns.topPeriodMoods.length > 0 ||
+    patterns.fertileMucusSummary !== null;
+
+  const patternsHTML = hasPatterns
+    ? `
+      <section class="card">
+        <div class="card-header" style="margin-bottom: 6px;">
+          <h2 class="card-title">Your patterns</h2>
+          <span class="date-subtitle">${patterns.totalLoggedDays} days logged</span>
+        </div>
+
+        ${patterns.fertileMucusSummary ? `
+          <div class="phase-row" style="background: var(--sage-soft); margin-bottom: 8px;">
+            <span class="phase-row-name" style="color: var(--sage-deep);">${icons.leaf()} Fertile discharge</span>
+            <span class="phase-row-rule" style="color: var(--sage-deep);">
+              ${patterns.fertileMucusSummary.minDay === patterns.fertileMucusSummary.maxDay
+                ? `Day ${patterns.fertileMucusSummary.avgDay}`
+                : `Days ${patterns.fertileMucusSummary.minDay}–${patterns.fertileMucusSummary.maxDay} (avg ${patterns.fertileMucusSummary.avgDay})`}
+            </span>
+          </div>
+        ` : ''}
+
+        ${patterns.topPeriodSymptoms.length > 0 ? `
+          <div style="font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); margin-top: 6px;">Most common on your period</div>
+          ${patterns.topPeriodSymptoms.map((s) => `
+            <div class="pattern-row">
+              <span class="pattern-name">${escapeHTML(labelFor(SYMPTOM_OPTIONS, s.id))}</span>
+              <span class="pattern-count">${s.periodCount}/${patterns.periodCount} ${patterns.periodCount === 1 ? 'period' : 'periods'}</span>
+            </div>
+          `).join('')}
+        ` : patterns.topOverallSymptoms.length > 0 ? `
+          <div style="font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); margin-top: 6px;">Most logged symptoms</div>
+          ${patterns.topOverallSymptoms.map((s) => `
+            <div class="pattern-row">
+              <span class="pattern-name">${escapeHTML(labelFor(SYMPTOM_OPTIONS, s.id))}</span>
+              <span class="pattern-count">${s.dayCount} ${s.dayCount === 1 ? 'day' : 'days'}</span>
+            </div>
+          `).join('')}
+        ` : ''}
+
+        ${patterns.topPeriodMoods.length > 0 ? `
+          <div style="font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); margin: 12px 0 6px;">Period moods</div>
+          <div class="chip-row">
+            ${patterns.topPeriodMoods.map((m) => `<span class="chip">${escapeHTML(labelFor(MOOD_OPTIONS, m.id))} · ${m.dayCount}d</span>`).join('')}
+          </div>
+        ` : ''}
+      </section>
+    `
+    : '';
 
   viewRoot.innerHTML = `
     <header class="top-header">
       <h1 class="page-title">History</h1>
-      <span class="date-subtitle">${cycles.length} ${cycles.length === 1 ? 'cycle' : 'cycles'}</span>
+      <button type="button" class="card-action sage" data-action="go-math">See the math →</button>
     </header>
 
     <section class="stats-grid">
@@ -803,6 +916,8 @@ function renderHistoryView() {
       </section>
     ` : ''}
 
+    ${patternsHTML}
+
     ${cyclesListHTML}
 
     <section class="card">
@@ -814,6 +929,224 @@ function renderHistoryView() {
         <button type="button" class="btn btn-secondary btn-sm" style="flex:1;" data-action="copy-summary">${icons.copy()} Copy summary</button>
         <button type="button" class="btn btn-outline btn-sm" style="flex:1;" data-action="export-csv">${icons.download()} Export CSV</button>
       </div>
+    </section>
+  `;
+}
+
+function renderMathView() {
+  const analysis = appState.analysis;
+  const {
+    settings,
+    periods,
+    recentCyclesForAvg,
+    includedPeriodsForAvg,
+    excludedCount,
+    avgCycleLength,
+    avgPeriodLength,
+    lutealLength,
+    usingDefaults,
+    currentCycle,
+    currentFertile,
+    nextPeriodStart,
+  } = analysis;
+
+  const patterns = buildSymptomPatterns(analysis);
+
+  // Step 2: Live average cycle equation
+  let cycleEqHTML = '';
+  if (usingDefaults) {
+    cycleEqHTML = `
+      <div class="formula-box">
+        No completed cycles yet → using default:<br/>
+        <span class="formula-result">${avgCycleLength} days</span> (editable in Settings)
+      </div>
+    `;
+  } else {
+    const lens = recentCyclesForAvg.map((c) => c.cycleLength);
+    const sum = lens.reduce((a, b) => a + b, 0);
+    const rawAvg = (sum / lens.length).toFixed(2).replace(/\.00$/, '');
+    cycleEqHTML = `
+      <div class="formula-box">
+        (${lens.join(' + ')}) ÷ ${lens.length} = ${rawAvg}<br/>
+        Rounded → <span class="formula-result">${avgCycleLength} days</span>
+      </div>
+    `;
+  }
+
+  // Step 3: Live average period equation
+  let periodEqHTML = '';
+  if (includedPeriodsForAvg.length === 0) {
+    periodEqHTML = `
+      <div class="formula-box">
+        No logged periods yet → using default:<br/>
+        <span class="formula-result">${avgPeriodLength} days</span>
+      </div>
+    `;
+  } else {
+    const pLens = includedPeriodsForAvg.map((p) => p.periodLength);
+    const pSum = pLens.reduce((a, b) => a + b, 0);
+    const pRaw = (pSum / pLens.length).toFixed(2).replace(/\.00$/, '');
+    periodEqHTML = `
+      <div class="formula-box">
+        (${pLens.join(' + ')}) ÷ ${pLens.length} = ${pRaw}<br/>
+        Rounded → <span class="formula-result">${avgPeriodLength} days</span>
+      </div>
+    `;
+  }
+
+  // Step 4 & 5: Live next period & ovulation equations
+  let nextPeriodEqHTML = '';
+  let ovulationEqHTML = '';
+  let fertileEqHTML = '';
+
+  if (!currentCycle) {
+    nextPeriodEqHTML = `<div class="formula-box">last_period_start + ${avgCycleLength} days<br/><span class="formula-result">Log Day 1 to see your date</span></div>`;
+    ovulationEqHTML = `<div class="formula-box">next_period − ${lutealLength} days<br/><span class="formula-result sage">Or LH peak + 1 day</span></div>`;
+    fertileEqHTML = `<div class="formula-box">[ovulation − 5d, ovulation + 1d]<br/><span class="formula-result sage">6-day fertile window</span></div>`;
+  } else if (currentCycle.lhPeakDate) {
+    ovulationEqHTML = `
+      <div class="formula-box">
+        LH test (${formatShortDate(currentCycle.lhPeakDate)}) + 1 day<br/>
+        → <span class="formula-result honey">${escapeHTML(formatShortDate(currentFertile.ovulation))}</span> (biology-anchored)
+      </div>
+    `;
+    nextPeriodEqHTML = `
+      <div class="formula-box">
+        ovulation (${formatShortDate(currentFertile.ovulation)}) + ${lutealLength}d luteal<br/>
+        → <span class="formula-result">${escapeHTML(formatShortDate(nextPeriodStart))}</span>
+      </div>
+    `;
+    fertileEqHTML = `
+      <div class="formula-box">
+        [${formatShortDate(currentFertile.ovulation)} − 5d, + 1d]<br/>
+        → <span class="formula-result sage">${escapeHTML(formatShortDate(currentFertile.start))} – ${escapeHTML(formatShortDate(currentFertile.end))}</span>
+      </div>
+    `;
+  } else {
+    nextPeriodEqHTML = `
+      <div class="formula-box">
+        ${escapeHTML(formatShortDate(currentCycle.start))} + ${avgCycleLength} days<br/>
+        → <span class="formula-result">${escapeHTML(formatShortDate(nextPeriodStart))}</span>
+      </div>
+    `;
+    ovulationEqHTML = `
+      <div class="formula-box">
+        ${escapeHTML(formatShortDate(nextPeriodStart))} − ${lutealLength}d luteal<br/>
+        → <span class="formula-result honey">${escapeHTML(formatShortDate(currentFertile.ovulation))}</span>
+      </div>
+    `;
+    fertileEqHTML = `
+      <div class="formula-box">
+        [${escapeHTML(formatShortDate(currentFertile.ovulation))} − 5d, + 1d]<br/>
+        → <span class="formula-result sage">${escapeHTML(formatShortDate(currentFertile.start))} – ${escapeHTML(formatShortDate(currentFertile.end))}</span>
+      </div>
+    `;
+  }
+
+  viewRoot.innerHTML = `
+    <header class="top-header">
+      <h1 class="page-title">How it works</h1>
+      <span class="date-subtitle">No black box</span>
+    </header>
+
+    <section class="insight-card">
+      <div class="insight-icon sage">${icons.math()}</div>
+      <div>
+        <h3 class="insight-title">100% transparent calendar math</h3>
+        <p class="insight-text">bb.flo doesn’t use hidden AI or sell guesses. Every date below uses <strong>your actual logged numbers</strong> and simple open formulas.</p>
+      </div>
+    </section>
+
+    <article class="formula-card">
+      <div class="formula-step">
+        <span class="formula-num">1</span>
+        <h2 class="formula-title">Spotting & period detection</h2>
+      </div>
+      <div class="formula-box">
+        Period days = {Light, Medium, Heavy}<br/>
+        Spotting = ignored for Cycle Day 1<br/>
+        Logged so far: <span class="formula-result">${periods.length} ${periods.length === 1 ? 'period' : 'periods'}</span> · ${patterns.totalSpottingDays} spotting ${patterns.totalSpottingDays === 1 ? 'day' : 'days'}
+      </div>
+      <p class="formula-explain">A 1-day unlogged gap inside a bleed stays grouped as the same period. Two or more unlogged days separate one period from the next.</p>
+    </article>
+
+    <article class="formula-card">
+      <div class="formula-step">
+        <span class="formula-num">2</span>
+        <h2 class="formula-title">Average cycle length</h2>
+      </div>
+      ${cycleEqHTML}
+      <p class="formula-explain">
+        Rolling average of up to your last <strong>6 completed, non-excluded cycles</strong> (rounded, clamped 18–60d). Cycles under 21d or over 45d are flagged as unusual so you can exclude outliers in History${excludedCount > 0 ? ` — currently excluding ${excludedCount}` : ''}.
+      </p>
+    </article>
+
+    <article class="formula-card">
+      <div class="formula-step">
+        <span class="formula-num">3</span>
+        <h2 class="formula-title">Average period length</h2>
+      </div>
+      ${periodEqHTML}
+      <p class="formula-explain">Mean duration of up to your last 6 non-excluded periods, used to shade predicted future periods on the calendar.</p>
+    </article>
+
+    <article class="formula-card">
+      <div class="formula-step">
+        <span class="formula-num">4</span>
+        <h2 class="formula-title">Next predicted period</h2>
+      </div>
+      ${nextPeriodEqHTML}
+      <p class="formula-explain">Normally counts forward from Day 1 by your average cycle length. If you log a <strong>Positive/Peak LH test</strong>, it dynamically adjusts from that ovulation estimate instead.</p>
+    </article>
+
+    <article class="formula-card">
+      <div class="formula-step">
+        <span class="formula-num honey">5</span>
+        <h2 class="formula-title">Estimated ovulation day</h2>
+      </div>
+      ${ovulationEqHTML}
+      <p class="formula-explain">Ovulation happens roughly a <strong>luteal phase</strong> (${lutealLength} days, editable in Settings) before the next period. Logging an LH surge overrides the calendar estimate with biology (+1 day).</p>
+    </article>
+
+    <article class="formula-card">
+      <div class="formula-step">
+        <span class="formula-num sage">6</span>
+        <h2 class="formula-title">6-day fertile window</h2>
+      </div>
+      ${fertileEqHTML}
+      <p class="formula-explain">Sperm can survive up to ~5 days inside the body, while an egg lives ~12–24 hours after release. <strong>Peak fertility</strong> is the day before ovulation and ovulation day itself.</p>
+    </article>
+
+    <article class="formula-card">
+      <div class="formula-step">
+        <span class="formula-num sage">7</span>
+        <h2 class="formula-title">Cycle phases & DPO</h2>
+      </div>
+      <div class="phase-table">
+        <div class="phase-row">
+          <span class="phase-row-name"><span class="legend-swatch period"></span>Period</span>
+          <span class="phase-row-rule">Logged Light / Medium / Heavy</span>
+        </div>
+        <div class="phase-row">
+          <span class="phase-row-name"><span class="tiny-dot soft"></span>Follicular</span>
+          <span class="phase-row-rule">After period → before fertile window</span>
+        </div>
+        <div class="phase-row">
+          <span class="phase-row-name"><span class="legend-swatch fertile"></span>Fertile / Peak</span>
+          <span class="phase-row-rule">Ovulation − 5d → Ovulation + 1d</span>
+        </div>
+        <div class="phase-row">
+          <span class="phase-row-name"><span class="tiny-dot honey"></span>Luteal & DPO</span>
+          <span class="phase-row-rule">DPO = date − est. ovulation</span>
+        </div>
+      </div>
+    </article>
+
+    <section class="card" style="background: var(--honey-soft); border-color: rgba(199, 138, 75, 0.25);">
+      <h3 class="insight-title" style="color: #6B4720; margin-bottom: 4px;">What calendar math can’t know</h3>
+      <p class="insight-text" style="color: #7A542A;">
+        Real ovulation shifts with stress, sleep, travel, illness, and especially <strong>coming off birth control</strong>. Calendar predictions are estimates only — not medical advice or guaranteed contraception.
+      </p>
     </section>
   `;
 }
@@ -923,19 +1256,19 @@ function renderSettingsView() {
         </div>
         <div class="segmented three">
           <button type="button" class="seg-btn ${Number(settings.backupReminderDays) === 0 ? 'active' : ''}" data-action="set-backup-reminder" data-days="0">Off</button>
-          <button type="button" class="seg-btn ${(settings.backupReminderDays === undefined ? 14 : Number(settings.backupReminderDays)) === 14 ? 'active' : ''}" data-action="set-backup-reminder" data-days="14">2 wks</button>
-          <button type="button" class="seg-btn ${Number(settings.backupReminderDays) === 30 ? 'active' : ''}" data-action="set-backup-reminder" data-days="30">1 mo</button>
+          <button type="button" class="seg-btn ${Number(settings.backupReminderDays) === 14 ? 'active' : ''}" data-action="set-backup-reminder" data-days="14">2 wks</button>
+          <button type="button" class="seg-btn ${(settings.backupReminderDays === undefined ? 30 : Number(settings.backupReminderDays)) === 30 ? 'active' : ''}" data-action="set-backup-reminder" data-days="30">1 mo</button>
         </div>
       </div>
 
       <div class="settings-btn-stack" style="margin-top: 12px;">
-        <button type="button" class="btn btn-primary btn-full" data-action="backup-json">
+        <button type="button" class="btn btn-primary btn-full ${logCount === 0 ? 'is-disabled' : ''}" data-action="backup-json" aria-disabled="${logCount === 0 ? 'true' : 'false'}">
           ${icons.upload()} Back Up to Files (JSON)
         </button>
         <button type="button" class="btn btn-outline btn-full" data-action="trigger-restore">
           ${icons.download()} Restore from File
         </button>
-        <button type="button" class="btn btn-secondary btn-full" data-action="export-csv">
+        <button type="button" class="btn btn-secondary btn-full ${logCount === 0 ? 'is-disabled' : ''}" data-action="export-csv" aria-disabled="${logCount === 0 ? 'true' : 'false'}">
           ${icons.copy()} Export CSV Spreadsheet
         </button>
       </div>
@@ -958,15 +1291,9 @@ function renderSettingsView() {
       </ol>
     </section>
 
-    <section class="card" style="padding: 14px 16px;">
-      <button type="button" class="btn btn-danger-soft btn-full btn-sm" data-action="clear-all-data">
-        ${icons.trash()} Erase all data on this device
-      </button>
-    </section>
-
     <div class="privacy-footer">
       <strong>bb.flo</strong> has no accounts, no ads, no analytics, and no servers.<br/>
-      Your health data never leaves this device unless you save a backup file.<br/>
+      Your health data stays only on this device unless you save a backup file — you can delete saved backup files anytime in the iPhone Files app.<br/>
       Predictions are estimates only — not medical advice or guaranteed contraception.
     </div>
   `;
@@ -977,6 +1304,7 @@ function renderActiveView() {
   if (appState.tab === 'today') renderTodayView();
   else if (appState.tab === 'calendar') renderCalendarView();
   else if (appState.tab === 'history') renderHistoryView();
+  else if (appState.tab === 'math') renderMathView();
   else if (appState.tab === 'settings') renderSettingsView();
 }
 
@@ -1274,6 +1602,10 @@ function captureDraftTextFields() {
 // ---------- Action Handlers ----------
 
 async function handleBackupJSON() {
+  if (Object.keys(appState.data.logs).length === 0) {
+    showToast('Log at least 1 day before backing up');
+    return;
+  }
   const payload = createBackupPayload(appState.data);
   const content = JSON.stringify(payload, null, 2);
   const result = await shareOrDownloadFile(
@@ -1293,6 +1625,10 @@ async function handleBackupJSON() {
 }
 
 async function handleExportCSV() {
+  if (Object.keys(appState.data.logs).length === 0) {
+    showToast('Nothing logged yet to export');
+    return;
+  }
   const csv = buildCSV(appState.data.logs, appState.data.settings);
   const result = await shareOrDownloadFile(
     csv,
@@ -1419,6 +1755,46 @@ async function handleAction(el) {
       );
       await persist();
       renderActiveView();
+      break;
+    }
+    case 'go-math': {
+      appState.tab = 'math';
+      renderActiveView();
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      break;
+    }
+    case 'end-period': {
+      const date = el.getAttribute('data-date') || getTodayISO();
+      const existing = appState.data.logs[date];
+      if (existing) {
+        const updated = { ...existing };
+        delete updated.flow;
+        const cleaned = cleanLogEntry(updated);
+        if (cleaned) appState.data.logs[date] = cleaned;
+        else delete appState.data.logs[date];
+      }
+      if (appState.analysis.currentCycle) {
+        appState.data.settings.dismissedPeriodContinueFor =
+          appState.analysis.currentCycle.start;
+      }
+      await persist();
+      renderActiveView();
+      showToast(`Period ended · Last day ${formatShortDate(addDays(date, -1))}`);
+      break;
+    }
+    case 'mark-period-ended': {
+      const lastDay = el.getAttribute('data-date');
+      if (appState.analysis.currentCycle) {
+        appState.data.settings.dismissedPeriodContinueFor =
+          appState.analysis.currentCycle.start;
+      }
+      await persist();
+      renderActiveView();
+      showToast(
+        lastDay
+          ? `Period ended · Last day ${formatShortDate(lastDay)}`
+          : 'Period marked ended'
+      );
       break;
     }
     case 'quick-period-start': {
@@ -1589,37 +1965,6 @@ async function handleAction(el) {
     case 'copy-summary':
       await handleCopySummary();
       break;
-    case 'clear-all-data': {
-      const ok = window.confirm(
-        'Erase ALL logged cycle days and settings from this device? Save a backup file first if you want to keep your history.'
-      );
-      if (!ok) return;
-      const confirmAgain = window.confirm('Are you sure? This cannot be undone.');
-      if (!confirmAgain) return;
-      appState.data = {
-        logs: {},
-        settings: {
-          mode: 'track',
-          defaultCycleLength: 28,
-          defaultPeriodLength: 5,
-          lutealLength: 14,
-          postBirthControl: true,
-          tempUnit: 'F',
-          onboarded: true,
-          lastBackupAt: null,
-          backupBannerDismissedAt: null,
-          backupClockStartAt: new Date().toISOString(),
-          backupReminderDays: 14,
-          excludedCycleStarts: [],
-        },
-      };
-      await persist();
-      appState.tab = 'today';
-      appState.selectedDate = getTodayISO();
-      renderActiveView();
-      showToast('All data erased');
-      break;
-    }
   }
 }
 

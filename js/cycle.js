@@ -18,7 +18,8 @@ export const DEFAULT_SETTINGS = {
   lastBackupAt: null,
   backupBannerDismissedAt: null,
   backupClockStartAt: null,
-  backupReminderDays: 14, // 0 = off, 14 = every 2 weeks, 30 = monthly
+  backupReminderDays: 30, // 0 = off, 14 = every 2 weeks, 30 = monthly
+  dismissedPeriodContinueFor: null,
   excludedCycleStarts: [],
 };
 
@@ -257,10 +258,14 @@ export function analyzeCycles(logs, settingsInput = {}, todayISO) {
   });
 
   return {
+    logs,
     settings,
     periods,
     cycles,
     completedCycles,
+    recentCyclesForAvg: recentForCycleAvg,
+    includedPeriodsForAvg: includedPeriods,
+    excludedCount: completedCycles.filter((c) => c.excluded).length,
     includedCompletedCount: recentForCycleAvg.length,
     usingDefaults: recentForCycleAvg.length === 0,
     avgCycleLength,
@@ -529,6 +534,111 @@ export function buildCSV(logs, settings) {
   }
 
   return rows.join('\n');
+}
+
+/**
+ * Summarize recurring symptoms, moods, and fertile-mucus timing across logged history.
+ */
+export function buildSymptomPatterns(analysis) {
+  const logs = analysis.logs || {};
+  const cycles = analysis.cycles || [];
+  const actualPeriodDays = analysis.actualPeriodDays || new Set();
+
+  const periodSymptomCounts = new Map();
+  const periodMoodCounts = new Map();
+  const allSymptomCounts = new Map();
+  const fertileMucusCycleDays = [];
+  let totalPeriodDaysLogged = 0;
+  let totalSpottingDays = 0;
+
+  const dates = Object.keys(logs).sort();
+  for (const d of dates) {
+    const e = logs[d];
+    if (!e) continue;
+    if (e.flow === 'spotting') totalSpottingDays += 1;
+
+    const onPeriod = actualPeriodDays.has(d);
+    if (onPeriod) totalPeriodDaysLogged += 1;
+
+    for (const s of e.symptoms || []) {
+      allSymptomCounts.set(s, (allSymptomCounts.get(s) || 0) + 1);
+      if (onPeriod) {
+        periodSymptomCounts.set(s, (periodSymptomCounts.get(s) || 0) + 1);
+      }
+    }
+    if (onPeriod) {
+      for (const m of e.moods || []) {
+        periodMoodCounts.set(m, (periodMoodCounts.get(m) || 0) + 1);
+      }
+    }
+
+    if (e.mucus === 'egg_white' || e.mucus === 'watery') {
+      // Find which cycle this date falls into
+      for (let i = cycles.length - 1; i >= 0; i--) {
+        const c = cycles[i];
+        if (d >= c.start && (!c.end || d <= c.end)) {
+          const cd = diffDays(c.start, d) + 1;
+          if (cd >= 1 && cd <= 60) {
+            fertileMucusCycleDays.push({ date: d, cycleDay: cd, type: e.mucus });
+          }
+          break;
+        }
+      }
+    }
+  }
+
+  // Count how many distinct periods had each symptom
+  const periodsWithSymptoms = new Map();
+  for (const c of cycles) {
+    const seen = new Set();
+    for (const d of c.periodDays || []) {
+      for (const s of logs[d]?.symptoms || []) seen.add(s);
+    }
+    for (const s of seen) {
+      periodsWithSymptoms.set(s, (periodsWithSymptoms.get(s) || 0) + 1);
+    }
+  }
+
+  const topPeriodSymptoms = [...periodSymptomCounts.entries()]
+    .map(([id, dayCount]) => ({
+      id,
+      dayCount,
+      periodCount: periodsWithSymptoms.get(id) || 0,
+    }))
+    .sort((a, b) => b.periodCount - a.periodCount || b.dayCount - a.dayCount)
+    .slice(0, 4);
+
+  const topOverallSymptoms = [...allSymptomCounts.entries()]
+    .map(([id, dayCount]) => ({ id, dayCount }))
+    .sort((a, b) => b.dayCount - a.dayCount)
+    .slice(0, 4);
+
+  const topPeriodMoods = [...periodMoodCounts.entries()]
+    .map(([id, dayCount]) => ({ id, dayCount }))
+    .sort((a, b) => b.dayCount - a.dayCount)
+    .slice(0, 3);
+
+  let fertileMucusSummary = null;
+  if (fertileMucusCycleDays.length > 0) {
+    const days = fertileMucusCycleDays.map((x) => x.cycleDay);
+    fertileMucusSummary = {
+      count: fertileMucusCycleDays.length,
+      minDay: Math.min(...days),
+      maxDay: Math.max(...days),
+      avgDay: Math.round(days.reduce((a, b) => a + b, 0) / days.length),
+    };
+  }
+
+  return {
+    totalLoggedDays: dates.length,
+    totalPeriodDaysLogged,
+    totalSpottingDays,
+    periodCount: cycles.length,
+    topPeriodSymptoms,
+    topOverallSymptoms,
+    topPeriodMoods,
+    fertileMucusSummary,
+  };
 }
 
 /**
