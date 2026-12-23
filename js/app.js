@@ -1375,10 +1375,18 @@ function renderActiveView() {
 
 // ---------- Modals (Daily Log, Onboarding, Restore Preview) ----------
 
-function openLogSheet(dateISO, focusSection = null) {
+function hasRecentPeriodBefore(dateISO, lookbackDays = 3) {
+  for (let i = 1; i <= lookbackDays; i++) {
+    const d = addDays(dateISO, -i);
+    if (isPeriodFlow(appState.data.logs[d]?.flow)) return true;
+  }
+  return false;
+}
+
+function openLogSheet(dateISO, focusSection = null, presetFlow = null) {
   const existing = appState.data.logs[dateISO] || {};
   const draft = {
-    flow: existing.flow || null,
+    flow: existing.flow || presetFlow || null,
     mucus: existing.mucus || null,
     intimacy: existing.intimacy || null,
     symptoms: [...(existing.symptoms || [])],
@@ -1393,7 +1401,15 @@ function openLogSheet(dateISO, focusSection = null) {
     focusSection === 'ttc' ||
     Boolean(existing.lhTest || existing.pregnancyTest || existing.bbt);
 
-  appState.modal = { type: 'log', date: dateISO, draft, showTTC, focusSection };
+  appState.modal = {
+    type: 'log',
+    date: dateISO,
+    draft,
+    showTTC,
+    focusSection,
+    startOffsetDays: 0, // 0 = this day, 1/2/3 = earlier days, 'custom' = date picker
+    customStartDate: '',
+  };
   renderModal();
 
   if (focusSection) {
@@ -1435,9 +1451,11 @@ function renderModal() {
   }
 
   if (appState.modal.type === 'log') {
-    const { date, draft, showTTC } = appState.modal;
+    const { date, draft, showTTC, startOffsetDays, customStartDate } = appState.modal;
     const header = formatDayHeader(date);
     const unit = appState.data.settings.tempUnit || 'F';
+    const isNewPeriodStart =
+      isPeriodFlow(draft.flow) && !hasRecentPeriodBefore(date, 3);
 
     modalRoot.innerHTML = `
       <div class="modal-backdrop" data-action="close-modal"></div>
@@ -1466,6 +1484,28 @@ function renderModal() {
                 </button>
               `).join('')}
             </div>
+            ${isNewPeriodStart ? `
+              <div style="margin-top: 6px; padding: 11px 12px; border-radius: 14px; background: var(--rose-soft); border: 1px solid rgba(200, 109, 91, 0.2);">
+                <div style="font-size: 12.5px; font-weight: 650; color: var(--rose-deep); margin-bottom: 7px;">
+                  When did this period start?
+                </div>
+                <div class="pill-select-grid" style="gap: 6px;">
+                  <button type="button" class="pill-option ${startOffsetDays === 0 ? 'selected rose' : ''}" style="padding: 6px 11px; font-size: 12px;" data-action="set-start-offset" data-offset="0">${date === getTodayISO() ? 'Today' : formatShortDate(date)}</button>
+                  <button type="button" class="pill-option ${startOffsetDays === 1 ? 'selected rose' : ''}" style="padding: 6px 11px; font-size: 12px;" data-action="set-start-offset" data-offset="1">1 day ago</button>
+                  <button type="button" class="pill-option ${startOffsetDays === 2 ? 'selected rose' : ''}" style="padding: 6px 11px; font-size: 12px;" data-action="set-start-offset" data-offset="2">2 days ago</button>
+                  <button type="button" class="pill-option ${startOffsetDays === 3 ? 'selected rose' : ''}" style="padding: 6px 11px; font-size: 12px;" data-action="set-start-offset" data-offset="3">3 days ago</button>
+                  <button type="button" class="pill-option ${startOffsetDays === 'custom' ? 'selected rose' : ''}" style="padding: 6px 11px; font-size: 12px;" data-action="set-start-offset" data-offset="custom">Pick date</button>
+                </div>
+                ${startOffsetDays === 'custom' ? `
+                  <input id="draft-period-start" type="date" max="${addDays(date, -1)}" min="${addDays(date, -14)}" class="input-field" style="margin-top: 8px; padding: 8px 11px;" value="${escapeHTML(customStartDate || addDays(date, -4))}" />
+                ` : ''}
+                ${startOffsetDays !== 0 ? `
+                  <div style="font-size: 11.5px; color: var(--rose-deep); margin-top: 6px;">
+                    We’ll fill the earlier days so Cycle Day 1 is accurate.
+                  </div>
+                ` : ''}
+              </div>
+            ` : ''}
           </div>
 
           <div class="log-section" data-section="mucus">
@@ -1889,13 +1929,8 @@ async function handleAction(el) {
     case 'quick-period-start': {
       const date = el.getAttribute('data-date') || getTodayISO();
       const existing = appState.data.logs[date] || {};
-      if (!isPeriodFlow(existing.flow)) {
-        appState.data.logs[date] = { ...existing, flow: 'medium' };
-        await persist();
-        renderActiveView();
-        showToast(`Period logged · ${formatShortDate(date)}`);
-      }
-      openLogSheet(date, 'flow');
+      const preset = isPeriodFlow(existing.flow) ? null : 'medium';
+      openLogSheet(date, 'flow', preset);
       break;
     }
     case 'open-log': {
@@ -1952,17 +1987,61 @@ async function handleAction(el) {
       renderModal();
       break;
     }
+    case 'set-start-offset': {
+      if (!appState.modal || appState.modal.type !== 'log') return;
+      captureDraftTextFields();
+      const customEl = document.getElementById('draft-period-start');
+      if (customEl) appState.modal.customStartDate = customEl.value;
+      const raw = el.getAttribute('data-offset');
+      appState.modal.startOffsetDays = raw === 'custom' ? 'custom' : Number(raw);
+      if (raw === 'custom' && !appState.modal.customStartDate) {
+        appState.modal.customStartDate = addDays(appState.modal.date, -4);
+      }
+      renderModal();
+      break;
+    }
     case 'save-log': {
       if (!appState.modal || appState.modal.type !== 'log') return;
       captureDraftTextFields();
-      const { date, draft } = appState.modal;
+      const { date, draft, startOffsetDays } = appState.modal;
+      const customEl = document.getElementById('draft-period-start');
+      const customStart = customEl ? customEl.value : appState.modal.customStartDate;
       const cleaned = cleanLogEntry(draft);
       if (cleaned) appState.data.logs[date] = cleaned;
       else delete appState.data.logs[date];
+
+      let backfillStart = null;
+      if (
+        cleaned &&
+        isPeriodFlow(cleaned.flow) &&
+        !hasRecentPeriodBefore(date, 3) &&
+        startOffsetDays !== 0
+      ) {
+        if (startOffsetDays === 'custom' && customStart && /^\d{4}-\d{2}-\d{2}$/.test(customStart) && customStart < date) {
+          backfillStart = customStart;
+        } else if (typeof startOffsetDays === 'number' && startOffsetDays > 0) {
+          backfillStart = addDays(date, -startOffsetDays);
+        }
+        if (backfillStart) {
+          const daysBack = Math.min(14, diffDays(backfillStart, date));
+          for (let i = 1; i <= daysBack; i++) {
+            const d = addDays(date, -i);
+            const prev = appState.data.logs[d] || {};
+            if (!isPeriodFlow(prev.flow)) {
+              appState.data.logs[d] = { ...prev, flow: 'medium' };
+            }
+          }
+        }
+      }
+
       await persist();
       closeModal();
       renderActiveView();
-      showToast(cleaned ? `Saved · ${formatShortDate(date)}` : `Cleared · ${formatShortDate(date)}`);
+      if (backfillStart) {
+        showToast(`Saved · Day 1 set to ${formatShortDate(backfillStart)}`);
+      } else {
+        showToast(cleaned ? `Saved · ${formatShortDate(date)}` : `Cleared · ${formatShortDate(date)}`);
+      }
       break;
     }
     case 'toggle-exclude-cycle': {
