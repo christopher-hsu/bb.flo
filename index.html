@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#FAF6F2" />
+  <meta name="description" content="A simple, private, free cycle and fertility tracker for iPhone. All data stays on your device." />
+
+  <!-- iOS Web App / PWA -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="bb.flo" />
+  <meta name="format-detection" content="telephone=no" />
+
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="stylesheet" href="./css/styles.css" />
+
+  <title>bb.flo</title>
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <main id="view-root" class="view-root" aria-live="polite"></main>
+
+    <nav id="tab-bar" class="tab-bar" aria-label="Primary navigation">
+      <button type="button" class="tab-btn active" data-tab="today" aria-label="Today">
+        <span class="tab-icon" data-icon="today"></span>
+        <span class="tab-label">Today</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="calendar" aria-label="Calendar">
+        <span class="tab-icon" data-icon="calendar"></span>
+        <span class="tab-label">Calendar</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="history" aria-label="History">
+        <span class="tab-icon" data-icon="history"></span>
+        <span class="tab-label">History</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="settings" aria-label="Settings">
+        <span class="tab-icon" data-icon="settings"></span>
+        <span class="tab-label">Settings</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Slide-up modal / sheet container -->
+  <div id="modal-root" class="modal-root" aria-hidden="true"></div>
+
+  <!-- Subtle toast notification -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- Hidden file input for restoring backup -->
+  <input id="restore-file-input" type="file" accept=".json,application/json" hidden />
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
