@@ -112,12 +112,16 @@ export function tryingTrends(analysis, rows, dates, heading) {
       ${tests.length ? `<div class="trend-tests">Pregnancy tests${tests.join('')}</div>` : ''}
     </div>`;
   });
-  return `<section class="card trends">${heading}<p>Intimacy counts days logged as unprotected in the estimated fertile window. Totals include only days so far.</p>
-    ${summaries.slice(0,3).join('')}
-    ${summaries.length > 3 ? `<details><summary>Earlier cycles</summary>${summaries.slice(3).join('')}</details>` : ''}
-    </section>
-    ${plot('Basal temperature',points,'°'+unit,2) || '<section class="card trends"><h2 class="card-title">Basal temperature</h2><p>Log BBT in your daily log to start a chart.</p></section>'}
-    ${notes(logs,dates)}`;
+  const current = rows.at(-1)?.isCurrent ? summaries.shift() : '';
+  return `<section class="card trends">${heading}
+    ${current || '<p>Log a period to start your cycle summary.</p>'}
+    <details><summary>How these counts work</summary>
+      <p>Intimacy counts days marked unprotected in the estimated fertile window. Vitamins count days marked taken. Both totals cover elapsed days since you started trying.</p>
+    </details>
+  </section>
+  ${plot('Basal temperature',points,'°'+unit,2)}
+  ${list('Previous TTC cycles', summaries)}
+  ${notes(logs,dates)}`;
 }
 
 export function groupWeeks(start, dates, logs) {
@@ -142,9 +146,12 @@ export function pregnancyTrends(start, logs, dates, symptoms, today) {
   const missingUnit = readings.some(([d,w]) => logs[d].weight && !w);
   const weights = ['kg','lb'].map(unit => plot('Weight',
     readings.filter(([,w]) => w?.unit === unit).map(([d,w]) => [d,w.value]),unit,2)).join('');
-  const pressure = dates.filter(d => validPressure(logs[d].bp)).map(d =>
+  const bpDates = ordered.filter(d => validPressure(logs[d].bp));
+  const pressure = bpDates.slice().reverse().map(d =>
     `<div class="trend-row split">${edit(d,formatFullDate(d))}<b>${logs[d].bp} mmHg</b></div>`);
-  const weeks = groupWeeks(start,ordered,logs).map(row => {
+  const groups = groupWeeks(start,ordered,logs);
+  const hasCurrent = groups[0]?.week === Math.floor(diffDays(start,today)/7);
+  const weeks = groups.map(row => {
     const from = addDays(start,row.week*7);
     const count = Math.min(7,diffDays(from,today)+1);
     const top = [...row.symptoms].sort((a,b)=>b[1]-a[1]);
@@ -164,13 +171,44 @@ export function pregnancyTrends(start, logs, dates, symptoms, today) {
       <details><summary>Daily logs · ${row.dates.length}</summary><div class="trend-tests">${row.dates.slice().reverse().map(d => edit(d, formatShortDate(d)+' · View log')).join('')}</div></details>
     </div>`;
   });
-  return `<section class="card trends"><h2 class="card-title">Week by week</h2>
-    <p>Vitamins show days logged out of days elapsed. Weight change compares the first and last readings that week.</p>
-    ${weeks.slice(0,4).join('') || '<p>Your first daily log will appear here.</p>'}
-    ${weeks.length > 4 ? `<details><summary>Earlier weeks</summary>${weeks.slice(4).join('')}</details>` : ''}
+  return `<section class="card trends"><h2 class="card-title">This week</h2>
+    ${hasCurrent ? weeks.shift() : '<p>No entries this week yet.</p>'}
+    <details><summary>How to read this week</summary>
+      <p>Vitamins show days marked taken out of elapsed days. Weight change compares the first and last readings in the same unit this week.</p>
+    </details>
   </section>
+  ${pressureChart(logs,bpDates,pressure)}
   ${weights}
   ${missingUnit ? '<div class="card settings-row-desc">Include lb or kg in each weight to show it on the chart.</div>' : ''}
-  ${list('Blood pressure',pressure)}
+  ${list('Previous weeks',weeks)}
   ${notes(logs,ordered)}`;
+}
+
+function pressureChart(logs, dates, readings) {
+  if (!dates.length) return '';
+  const last = dates.at(-1);
+  const data = dates.map(d => logs[d].bp.split('/').map(Number));
+  const lo = Math.min(...data.flat()) - 5, hi = Math.max(...data.flat()) + 5;
+  const span = diffDays(dates[0],last);
+  const y = v => 12 + 92*(hi-v)/(hi-lo);
+  const chart = span ? `<svg viewBox="0 0 296 132" role="img" aria-label="Blood pressure in mmHg. Exact readings below.">
+    ${[lo,Math.round((lo+hi)/2),hi].map(v => `<path d="M40 ${y(v)}H288" stroke="var(--border-strong)"/>
+      <text x="32" y="${y(v)+4}" text-anchor="end">${v}</text>`).join('')}
+    ${data.map(([top,bottom],i) => {
+      const x = 48 + 236*diffDays(dates[0],dates[i])/span;
+      return `<g><title>${formatFullDate(dates[i])} · ${top}/${bottom} mmHg</title>
+        <path d="M${x} ${y(top)}V${y(bottom)}" stroke="var(--border-strong)" stroke-width="3"/>
+        <circle cx="${x}" cy="${y(top)}" r="3.5" fill="var(--rose-deep)"/>
+        <circle cx="${x}" cy="${y(bottom)}" r="3.5" fill="var(--sage-deep)"/></g>`;
+    }).join('')}
+    <text x="40" y="126">${formatShortDate(dates[0])}</text>
+    <text x="288" y="126" text-anchor="end">${formatShortDate(last)}</text>
+  </svg>` : '';
+  return `<section class="card trends">
+    <div class="split"><h2 class="card-title">Blood pressure</h2><b>${logs[last].bp} mmHg</b></div>
+    <small>Latest · ${formatFullDate(last)}</small>
+    ${span ? '<p><span style="color:var(--rose-deep)">● Systolic</span> &nbsp; <span style="color:var(--sage-deep)">● Diastolic</span></p>' : ''}
+    ${chart}
+    <details><summary>All readings · ${dates.length}</summary>${readings.join('')}</details>
+  </section>`;
 }

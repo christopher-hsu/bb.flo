@@ -1,0 +1,228 @@
+{
+  "app": "bb.flo",
+  "schemaVersion": 1,
+  "appVersion": "1.3.1",
+  "exportedAt": "2026-12-23T17:48:28.108Z",
+  "settings": {
+    "pregnancy": null,
+    "pregnancies": [],
+    "ttcStart": null,
+    "mode": "track",
+    "defaultCycleLength": 28,
+    "defaultPeriodLength": 5,
+    "lutealLength": 14,
+    "manualOverride": false,
+    "postBirthControl": false,
+    "tempUnit": "F",
+    "onboarded": true,
+    "lastBackupAt": null,
+    "backupBannerDismissedAt": null,
+    "backupClockStartAt": "2026-12-23T17:48:28.108Z",
+    "backupReminderDays": 30,
+    "dismissedPeriodContinueFor": null,
+    "excludedCycleStarts": []
+  },
+  "logs": {
+    "2026-06-25": {
+      "flow": "medium",
+      "symptoms": [
+        "cramps"
+      ],
+      "moods": [
+        "calm"
+      ]
+    },
+    "2026-06-26": {
+      "flow": "heavy"
+    },
+    "2026-06-27": {
+      "flow": "medium"
+    },
+    "2026-06-28": {
+      "flow": "medium"
+    },
+    "2026-06-29": {
+      "flow": "medium"
+    },
+    "2026-06-30": {
+      "flow": "light"
+    },
+    "2026-07-23": {
+      "symptoms": [
+        "headache"
+      ],
+      "moods": [
+        "sensitive"
+      ]
+    },
+    "2026-07-25": {
+      "flow": "medium",
+      "symptoms": [
+        "fatigue",
+        "cramps"
+      ],
+      "moods": [
+        "sensitive"
+      ]
+    },
+    "2026-07-26": {
+      "flow": "heavy"
+    },
+    "2026-07-27": {
+      "flow": "medium"
+    },
+    "2026-07-28": {
+      "flow": "light"
+    },
+    "2026-08-18": {
+      "symptoms": [
+        "bloating"
+      ],
+      "moods": [
+        "sensitive"
+      ]
+    },
+    "2026-08-20": {
+      "flow": "medium",
+      "symptoms": [
+        "cramps"
+      ],
+      "moods": [
+        "calm"
+      ]
+    },
+    "2026-08-21": {
+      "flow": "heavy"
+    },
+    "2026-08-22": {
+      "flow": "medium"
+    },
+    "2026-08-23": {
+      "flow": "medium"
+    },
+    "2026-08-24": {
+      "flow": "light"
+    },
+    "2026-09-16": {
+      "symptoms": [
+        "bloating"
+      ],
+      "moods": [
+        "sensitive"
+      ]
+    },
+    "2026-09-18": {
+      "flow": "medium",
+      "symptoms": [
+        "fatigue",
+        "cramps"
+      ],
+      "moods": [
+        "sensitive"
+      ]
+    },
+    "2026-09-19": {
+      "flow": "heavy"
+    },
+    "2026-09-20": {
+      "flow": "medium"
+    },
+    "2026-09-21": {
+      "flow": "medium"
+    },
+    "2026-09-22": {
+      "flow": "light"
+    },
+    "2026-10-13": {
+      "symptoms": [
+        "headache"
+      ],
+      "moods": [
+        "sensitive"
+      ]
+    },
+    "2026-10-15": {
+      "flow": "medium",
+      "symptoms": [
+        "cramps"
+      ],
+      "moods": [
+        "calm"
+      ]
+    },
+    "2026-10-16": {
+      "flow": "heavy"
+    },
+    "2026-10-17": {
+      "flow": "medium"
+    },
+    "2026-10-18": {
+      "flow": "medium"
+    },
+    "2026-10-19": {
+      "flow": "medium"
+    },
+    "2026-10-20": {
+      "flow": "light"
+    },
+    "2026-11-13": {
+      "symptoms": [
+        "bloating"
+      ],
+      "moods": [
+        "sensitive"
+      ]
+    },
+    "2026-11-15": {
+      "flow": "medium",
+      "symptoms": [
+        "fatigue",
+        "cramps"
+      ],
+      "moods": [
+        "sensitive"
+      ]
+    },
+    "2026-11-16": {
+      "flow": "heavy"
+    },
+    "2026-11-17": {
+      "flow": "medium"
+    },
+    "2026-11-18": {
+      "flow": "light"
+    },
+    "2026-12-11": {
+      "symptoms": [
+        "bloating"
+      ],
+      "moods": [
+        "sensitive"
+      ]
+    },
+    "2026-12-13": {
+      "flow": "medium",
+      "symptoms": [
+        "cramps"
+      ],
+      "moods": [
+        "calm"
+      ]
+    },
+    "2026-12-14": {
+      "flow": "heavy"
+    },
+    "2026-12-15": {
+      "flow": "medium"
+    },
+    "2026-12-16": {
+      "flow": "medium"
+    },
+    "2026-12-17": {
+      "flow": "light"
+    },
+    "2026-12-23": {
+      "note": "Fictional bb.flo test entry."
+    }
+  }
+}

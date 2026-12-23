@@ -111,7 +111,7 @@ export function pregnancySummary(p, logs, math, symptoms) {
       (e.bp || e.vitamin || e.pregnancyTest || e.weight || e.doctor || e.note || e.symptoms?.length || e.moods?.length);
   }).sort().reverse();
   return `<header class="top-header"><h1 class="page-title">${math ? 'Pregnancy dates' : 'History'}</h1></header>
-    <section class="card"><h2 class="card-title">Due ${formatFullDate(p.due)}</h2>
+    <section class="card"><h2 class="card-title">${math ? '' : age(p,getTodayISO()).label + ' · '}Due ${formatFullDate(p.due)}</h2>
       <p class="settings-row-desc">${p.confirmed ? 'Using the due date from your care team.' : 'Estimated from the first day of your last period.'}</p>
       ${math ? `<p class="log-note-preview">We count weeks and days from ${formatFullDate(start)}, 280 days before your due date. The second trimester starts at 14 weeks and the third at 28 weeks. These dates are estimates.</p>
         <button class="btn btn-sage" data-action="pregnancy-setup">Edit dates</button>` :

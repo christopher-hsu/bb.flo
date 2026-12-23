@@ -784,17 +784,18 @@ function renderHistoryChartSVG(cycles, avgCycleLength) {
     const y = yFor(c.cycleLength);
     const barH = Math.max(6, padTop + chartH - y);
     const fill = c.excluded ? '#DDD3CB' : c.isPossibleOutlier ? '#C78A4B' : '#C86D5B';
-    const label = formatShortDate(c.start).split(' ')[0];
+    const label = formatShortDate(c.start);
+    const valueY = Math.abs(y - 5 - avgY) < 10 ? avgY - 7 : y - 5;
     return `
       <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${barH.toFixed(1)}" rx="6" fill="${fill}" opacity="${c.excluded ? 0.65 : 0.9}" />
-      <text x="${(x + barW / 2).toFixed(1)}" y="${(y - 5).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="600" fill="#6F615B">${c.cycleLength}</text>
+      <text x="${(x + barW / 2).toFixed(1)}" y="${Math.max(11,valueY).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="600" fill="#6F615B">${c.cycleLength}</text>
       <text x="${(x + barW / 2).toFixed(1)}" y="${height - 8}" text-anchor="middle" font-size="10" fill="#9A8C85">${escapeHTML(label)}</text>
     `;
   }).join('');
 
   return `
     <div class="chart-wrap">
-      <svg viewBox="0 0 ${width} ${height}" style="width: 100%; max-width: 420px; display: block;" aria-label="Cycle lengths chart">
+      <svg viewBox="0 0 ${width} ${height}" style="width: 100%; max-width: 420px; display: block;" role="img" aria-label="Cycle lengths chart">
         <line x1="${padLeft}" x2="${width - 6}" y1="${avgY.toFixed(1)}" y2="${avgY.toFixed(1)}" stroke="#5C8E75" stroke-width="1.3" stroke-dasharray="4 4" />
         <text x="2" y="${(avgY + 3).toFixed(1)}" font-size="9.5" font-weight="600" fill="#3F6B55">${avgCycleLength}</text>
         ${bars}
@@ -808,8 +809,8 @@ function renderHistoryView() {
   const { cycles, avgCycleLength, avgPeriodLength, cycleMin, cycleMax, usingDefaults } = analysis;
   const reversed = [...cycles].reverse();
 
-  const rangeText =
-    cycleMin !== null && cycleMax !== null
+  const cycleRange =
+    analysis.includedCompletedCount >= 2 && cycleMin !== null && cycleMax !== null
       ? cycleMin === cycleMax
         ? 'Steady'
         : `${cycleMin}–${cycleMax} days`
@@ -924,20 +925,16 @@ function renderHistoryView() {
     </header>
 
     ${ttcHistory(analysis)}
-    ${analysis.settings.pregnancies.map(p => `<section class="card">
-      <h2 class="card-title">Pregnancy tracking</h2>
-      <p class="settings-row-desc">${formatFullDate(p.started)} – ${formatFullDate(p.ended)} · Logs saved in Calendar</p>
-    </section>`).join('')}
     <section class="stats-grid">
       <div class="stat-card">
         <span class="stat-label">Avg cycle</span>
         <span class="stat-value">${avgCycleLength}d</span>
-        <span class="stat-sub">${usingDefaults ? 'Default estimate' : `${analysis.includedCompletedCount} logged`}</span>
+        <span class="stat-sub">${analysis.manualOverride ? 'Manual setting' : usingDefaults ? 'Default estimate' : escapeHTML(cycleRange)}</span>
       </div>
       <div class="stat-card">
         <span class="stat-label">Avg period</span>
         <span class="stat-value">${avgPeriodLength}d</span>
-        <span class="stat-sub">${escapeHTML(rangeText)}</span>
+        <span class="stat-sub">${analysis.manualOverride ? 'Manual setting' : analysis.includedPeriodsForAvg.length ? analysis.includedPeriodsForAvg.length + ' logged' : 'Default estimate'}</span>
       </div>
     </section>
 
@@ -953,7 +950,12 @@ function renderHistoryView() {
 
     ${patternsHTML}
 
-    ${cyclesListHTML}
+    ${cycles.length ? `<details class="card trends"><summary>Cycle details · ${cycles.length}</summary>${cyclesListHTML}</details>` : cyclesListHTML}
+    ${analysis.settings.pregnancies.map(p => `<section class="card">
+      <h2 class="card-title">Pregnancy tracking</h2>
+      <p class="settings-row-desc">${formatFullDate(p.started)} – ${formatFullDate(p.ended)} · Logs saved in Calendar</p>
+    </section>`).join('')}
+
 
     <section class="card">
       <div class="card-header" style="margin-bottom: 8px;">

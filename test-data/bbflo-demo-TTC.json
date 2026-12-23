@@ -1,7 +1,7 @@
 {
   "app": "bb.flo",
   "schemaVersion": 1,
-  "appVersion": "1.3.0",
+  "appVersion": "1.3.1",
   "exportedAt": "2026-12-23T17:48:28.108Z",
   "settings": {
     "pregnancy": null,
@@ -54,28 +54,24 @@
       "intimacy": "unprotected",
       "vitamin": true
     },
-    "2026-09-15": {
+    "2026-09-16": {
+      "vitamin": true,
       "lhTest": "negative",
       "mucus": "watery"
     },
-    "2026-09-16": {
-      "vitamin": true
-    },
-    "2026-09-17": {
+    "2026-09-18": {
+      "vitamin": true,
       "lhTest": "peak",
       "mucus": "egg_white"
     },
-    "2026-09-18": {
-      "vitamin": true
-    },
     "2026-09-19": {
-      "bbt": 98.1,
       "moods": [
         "calm"
       ]
     },
     "2026-09-20": {
-      "vitamin": true
+      "vitamin": true,
+      "bbt": 98.1
     },
     "2026-09-22": {
       "vitamin": true
@@ -122,25 +118,21 @@
     },
     "2026-10-12": {
       "intimacy": "unprotected",
-      "vitamin": true
-    },
-    "2026-10-13": {
+      "vitamin": true,
       "lhTest": "negative",
       "mucus": "watery"
     },
     "2026-10-14": {
       "intimacy": "unprotected",
-      "vitamin": true
-    },
-    "2026-10-15": {
+      "vitamin": true,
       "lhTest": "peak",
       "mucus": "egg_white"
     },
     "2026-10-16": {
-      "vitamin": true
+      "vitamin": true,
+      "bbt": 98.1
     },
     "2026-10-17": {
-      "bbt": 98.1,
       "moods": [
         "calm"
       ]
@@ -191,37 +183,60 @@
     "2026-11-07": {
       "vitamin": true
     },
+    "2026-11-08": {
+      "bbt": 97.45,
+      "bbtUnit": "F"
+    },
     "2026-11-09": {
       "intimacy": "unprotected",
-      "vitamin": true
+      "vitamin": true,
+      "bbt": 97.71,
+      "bbtUnit": "F"
     },
     "2026-11-10": {
       "lhTest": "negative",
-      "mucus": "watery"
+      "mucus": "watery",
+      "bbt": 97.65,
+      "bbtUnit": "F"
     },
     "2026-11-11": {
       "intimacy": "unprotected",
-      "vitamin": true
+      "vitamin": true,
+      "bbt": 97.54,
+      "bbtUnit": "F"
     },
     "2026-11-12": {
       "lhTest": "peak",
       "mucus": "egg_white",
-      "intimacy": "unprotected"
+      "intimacy": "unprotected",
+      "bbt": 97.38,
+      "bbtUnit": "F"
     },
     "2026-11-13": {
-      "vitamin": true
+      "vitamin": true,
+      "bbt": 97.7,
+      "bbtUnit": "F"
     },
     "2026-11-14": {
-      "bbt": 98.1,
+      "bbt": 97.95,
       "moods": [
         "calm"
-      ]
+      ],
+      "bbtUnit": "F"
     },
     "2026-11-15": {
-      "vitamin": true
+      "vitamin": true,
+      "bbt": 98.12,
+      "bbtUnit": "F"
+    },
+    "2026-11-16": {
+      "bbt": 98.09,
+      "bbtUnit": "F"
     },
     "2026-11-17": {
-      "vitamin": true
+      "vitamin": true,
+      "bbt": 98.15,
+      "bbtUnit": "F"
     },
     "2026-11-19": {
       "vitamin": true
@@ -360,16 +375,24 @@
       "bbtUnit": "F"
     },
     "2026-12-20": {
-      "vitamin": true
+      "vitamin": true,
+      "bbt": 98.09,
+      "bbtUnit": "F"
     },
     "2026-12-21": {
-      "vitamin": true
+      "vitamin": true,
+      "bbt": 98.18,
+      "bbtUnit": "F"
     },
     "2026-12-22": {
-      "vitamin": true
+      "vitamin": true,
+      "bbt": 98.15,
+      "bbtUnit": "F"
     },
     "2026-12-23": {
-      "note": "Fictional bb.flo test entry."
+      "note": "Fictional bb.flo test entry.",
+      "bbt": 98.12,
+      "bbtUnit": "F"
     }
   }
 }

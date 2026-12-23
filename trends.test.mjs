@@ -68,3 +68,33 @@ test('fictional backups exercise both History views', () => {
     }
   }
 });
+
+test('demo charts show the current summary first and keep older entries available', () => {
+  const demo = name => validateBackupJSON(readFileSync('test-data/bbflo-demo-'+name+'.json','utf8')).payload;
+  const today = '2026-12-23';
+  const cycle = demo('cycle');
+  const a = analyzeCycles(cycle.logs,cycle.settings,today);
+  assert.equal(a.includedCompletedCount,6);
+  assert.equal(a.cycleMin,26);
+  assert.equal(a.cycleMax,31);
+  assert.equal(ttcHistory(a),'');
+  const ttc = demo('TTC');
+  const trying = ttcHistory(analyzeCycles(ttc.logs,ttc.settings,today));
+  const pregnant = demo('pregnancy');
+  const history = pregnancyTrends(pregnant.settings.pregnancy.lmp,pregnant.logs,
+    Object.keys(pregnant.logs).reverse(),[],today);
+  for (const [html, labels] of [
+    [trying, ['Current', 'Basal temperature', 'Previous TTC cycles']],
+    [history, ['This week', 'Blood pressure', 'Weight</h2>', 'Previous weeks', 'Doctor’s notes <small>']],
+  ]) {
+    let previous = -1;
+    for (const label of labels) {
+      const index = html.indexOf(label);
+      assert(index > previous, label);
+      previous = index;
+    }
+  }
+  const emptyWeek = pregnancyTrends(pregnant.settings.pregnancy.lmp,pregnant.logs,
+    Object.keys(pregnant.logs).reverse(),[],'2027-01-10');
+  assert.match(emptyWeek,/No entries this week yet/);
+});
