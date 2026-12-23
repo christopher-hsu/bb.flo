@@ -14,6 +14,7 @@ import {
 import {
   APP_VERSION,
   loadState,
+  eraseAppData,
   saveState,
   cleanLogEntry,
   createBackupPayload,
@@ -1344,6 +1345,19 @@ function renderSettingsView() {
       </ol>
     </section>
 
+    <div class="settings-group-label">Start over</div>
+    <section class="card">
+      <p class="settings-row-desc" style="margin: 0 0 10px;">
+        This erases all your logs, notes and settings from this copy of bb.flo. You’ll see the welcome screen again.
+      </p>
+      <p class="settings-row-desc" style="margin: 0 0 14px;">
+        <strong>Saved backup files stay in Files or iCloud Drive.</strong> To keep your latest entries, use Back Up to Files above before you start over.
+      </p>
+      <button type="button" class="btn btn-danger-soft btn-full" data-action="clear-all-data">
+        ${icons.trash()} Erase my data and start over
+      </button>
+    </section>
+
     <div class="privacy-footer">
       <strong>bb.flo</strong> has no accounts, no ads, no analytics, and no servers.<br/>
       Your health data stays only on this device unless you save a backup file — you can delete saved backup files anytime in the iPhone Files app.<br/>
@@ -2118,6 +2132,23 @@ async function handleAction(el) {
     case 'export-csv':
       await handleExportCSV();
       break;
+    case 'clear-all-data': {
+      if (!window.confirm(
+        'Start over in bb.flo? This will erase your logs, notes and settings here. Your saved backup files will stay safe. Choose Cancel if you want to make a backup first.'
+      )) return;
+      if (!window.confirm(
+        'Erase everything in this copy of bb.flo now? You can only recover entries you saved in a backup. Choose OK to erase or Cancel to keep your data.'
+      )) return;
+      el.disabled = true;
+      try {
+        await eraseAppData();
+        window.location.reload();
+      } catch {
+        el.disabled = false;
+        window.alert('bb.flo couldn’t finish erasing your data. Please reopen the app and try again. Your backup files are unchanged.');
+      }
+      break;
+    }
     case 'copy-summary':
       await handleCopySummary();
       break;

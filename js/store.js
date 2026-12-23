@@ -117,6 +117,21 @@ export async function loadState() {
   return defaultState();
 }
 
+// Remove only bb.flo's two copies. A reload then follows the first-run setup path.
+export async function eraseAppData() {
+  const db = await openDB();
+  if (!db && typeof indexedDB !== 'undefined') throw new Error('Database unavailable');
+  // Clear the fallback first so it cannot restore old logs on startup.
+  localStorage.removeItem(LS_FALLBACK_KEY);
+  if (!db) return;
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, 'readwrite');
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error);
+    tx.objectStore(STORE_NAME).delete(STATE_KEY);
+  });
+}
+
 export async function saveState(state) {
   const clean = normalizeState(state);
 
