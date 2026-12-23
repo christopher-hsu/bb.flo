@@ -8,6 +8,9 @@ import { addDays, diffDays, clamp, formatShortDate } from './utils.js';
 export const PERIOD_FLOWS = new Set(['light', 'medium', 'heavy']);
 
 export const DEFAULT_SETTINGS = {
+  pregnancy: null,
+  pregnancies: [],
+  ttcStart: null,
   mode: 'track', // 'track' | 'ttc'
   defaultCycleLength: 28,
   defaultPeriodLength: 5,
@@ -132,6 +135,12 @@ export function analyzeCycles(logs, settingsInput = {}, todayISO) {
   const periods = detectPeriods(logs);
   const cycles = buildCycles(periods, logs, settings.excludedCycleStarts);
 
+  // A period-to-period interval spanning pregnancy is not a normal cycle.
+  for (const c of cycles) {
+    c.pregnancyGap = settings.pregnancies.some(p =>
+      (c.start < p.ended || c.start === p.cycleStart) && (!c.end || c.end >= p.started));
+    if (c.pregnancyGap) c.excluded = true;
+  }
   const completedCycles = cycles.filter((c) => !c.isCurrent && c.cycleLength > 0);
   const includedCompleted = completedCycles.filter((c) => !c.excluded);
   // Prefer up to the last 6 included completed cycles
@@ -171,7 +180,8 @@ export function analyzeCycles(logs, settingsInput = {}, todayISO) {
       : clamp(Number(settings.defaultPeriodLength) || 5, 1, 10);
 
   const lutealLength = clamp(Number(settings.lutealLength) || 14, 10, 17);
-  const currentCycle = cycles.length > 0 ? cycles[cycles.length - 1] : null;
+  const lastCycle = cycles[cycles.length - 1];
+  const currentCycle = settings.pregnancy || lastCycle?.pregnancyGap ? null : lastCycle || null;
 
   // Build map of quick lookups for past period days & predicted future cycles
   const actualPeriodDays = new Set();
@@ -229,6 +239,7 @@ export function analyzeCycles(logs, settingsInput = {}, todayISO) {
     // Past cycles estimated fertile/ovulation windows for calendar history
     for (let i = 0; i < completedCycles.length; i++) {
       const c = completedCycles[i];
+      if (c.pregnancyGap) continue;
       const ov = c.lhPeakDate
         ? addDays(c.lhPeakDate, 1)
         : addDays(addDays(c.start, c.cycleLength), -lutealLength);
@@ -351,6 +362,7 @@ export function getDayInfo(dateISO, analysis) {
   } else if (analysis.cycles) {
     for (let i = analysis.cycles.length - 1; i >= 0; i--) {
       const c = analysis.cycles[i];
+      if (c.pregnancyGap && dateISO >= c.start) break;
       if (dateISO >= c.start) {
         cycleDay = diffDays(c.start, dateISO) + 1;
         cycleStart = c.start;
@@ -513,7 +525,7 @@ export function buildCSV(logs, settings) {
     'lh_test',
     'pregnancy_test',
     `bbt_${settings?.tempUnit || 'F'}`,
-    'note',
+    'note', 'prenatal_vitamin', 'weight', 'doctor_notes',
   ];
 
   const csvCell = (val) => {
@@ -541,7 +553,7 @@ export function buildCSV(logs, settings) {
         e.lhTest || '',
         e.pregnancyTest || '',
         e.bbt ?? '',
-        e.note || '',
+        e.note || '', e.vitamin ? 'yes' : '', e.weight || '', e.doctor || '',
       ]
         .map(csvCell)
         .join(',')

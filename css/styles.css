@@ -1782,3 +1782,29 @@ button:active {
 .btn:disabled, .btn.is-disabled {
   opacity: 0.48;
 }
+
+/* Pregnancy and TTC dates share the existing log controls. */
+.week-label {
+  color: var(--sage-deep);
+  font-size: 10px;
+  font-weight: 600;
+}
+.settings-row-title > .input-field,
+.log-section-title > .input-field,
+.log-section-title > .textarea-field {
+  display: block;
+  margin-top: 7px;
+  min-width: 0;
+  max-width: 100%;
+  font-weight: 400;
+}
+#draft-vitamin {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--sage);
+  vertical-align: middle;
+}
+.log-note-preview {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}

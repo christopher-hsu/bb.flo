@@ -24,6 +24,9 @@ import {
   requestPersistentStorage,
   isStoragePersisted,
 } from './store.js';
+import {
+  validDate, setupSheet, age, pregnancyCard, pregnancySummary, ttcCard, ttcHistory,
+} from './pregnancy.js';
 import { icons } from './icons.js';
 import {
   getTodayISO,
@@ -76,6 +79,14 @@ const SYMPTOM_OPTIONS = [
   { id: 'insomnia', label: 'Poor sleep' },
   { id: 'pelvic_pain', label: 'Ovulation twinge' },
   { id: 'dizziness', label: 'Dizziness' },
+];
+
+const PREGNANCY_SYMPTOMS = [
+  ...SYMPTOM_OPTIONS.filter(s => s.id !== 'pelvic_pain'),
+  { id: 'vomiting', label: 'Vomiting' },
+  { id: 'aversions', label: 'Food aversions' },
+  { id: 'preg_spotting', label: 'Spotting' },
+  { id: 'preg_bleeding', label: 'Bleeding' },
 ];
 
 const MOOD_OPTIONS = [
@@ -142,7 +153,13 @@ function recompute() {
   );
 }
 
+function ensureTryingDate() {
+  const {settings} = appState.data;
+  if (settings.mode === 'ttc' && !settings.ttcStart) settings.ttcStart = getTodayISO();
+}
+
 async function persist() {
+  ensureTryingDate();
   await saveState(appState.data);
   recompute();
 }
@@ -157,7 +174,7 @@ function showToast(message) {
 }
 
 function updateTabBar() {
-  const isTTC = appState.data.settings.mode === 'ttc';
+  const isTTC = !!appState.data.settings.pregnancy || appState.data.settings.mode === 'ttc';
   tabBar.querySelectorAll('.tab-btn').forEach((btn) => {
     const active = btn.getAttribute('data-tab') === appState.tab;
     btn.classList.toggle('active', active);
@@ -233,7 +250,8 @@ function renderCycleRingSVG(analysis, dayInfo) {
 function renderTodayView() {
   const analysis = appState.analysis;
   const { settings } = analysis;
-  const isTTC = settings.mode === 'ttc';
+  const pregnancy = settings.pregnancy;
+  const isTTC = !pregnancy && settings.mode === 'ttc';
   const today = getTodayISO();
   const selDate = appState.selectedDate || today;
   const dayInfo = getDayInfo(selDate, analysis);
@@ -284,10 +302,10 @@ function renderTodayView() {
   let metaClass = '';
 
   if (!analysis.currentCycle) {
-    eyebrow = 'Welcome';
+    eyebrow = settings.pregnancies.length ? 'Cycle tracking' : 'Welcome';
     mainText = 'Ready to begin';
     mainCompact = true;
-    subText = 'Log your last period start date';
+    subText = settings.pregnancies.length ? 'Log your next period when it starts' : 'Log your last period start date';
     metaPill = '100% private · On this phone';
   } else if (dayInfo.isActualPeriod) {
     const periodMatch = analysis.periods.find((p) => dayInfo.date >= p.start && dayInfo.date <= p.end);
@@ -447,6 +465,9 @@ function renderTodayView() {
   // Snapshot pills for selected date
   const entry = dayInfo.entry || {};
   const snapshotPills = [];
+  if (entry.vitamin) snapshotPills.push('<span class="chip sage">Prenatal vitamin</span>');
+  if (entry.weight) snapshotPills.push(`<span class="chip">${escapeHTML(entry.weight)}</span>`);
+  if (entry.doctor) snapshotPills.push('<span class="chip sage">Doctor’s notes</span>');
   if (entry.flow) {
     snapshotPills.push(`<span class="chip rose">${icons.drop()} ${escapeHTML(labelFor(FLOW_OPTIONS, entry.flow))}</span>`);
   }
@@ -470,7 +491,7 @@ function renderTodayView() {
     snapshotPills.push(`<span class="chip sage">${icons.thermometer()} ${escapeHTML(entry.bbt)}°${escapeHTML(settings.tempUnit)}</span>`);
   }
   (entry.symptoms || []).forEach((s) => {
-    snapshotPills.push(`<span class="chip">${escapeHTML(labelFor(SYMPTOM_OPTIONS, s))}</span>`);
+    snapshotPills.push(`<span class="chip">${escapeHTML(labelFor([...SYMPTOM_OPTIONS, ...PREGNANCY_SYMPTOMS], s))}</span>`);
   });
   (entry.moods || []).forEach((m) => {
     snapshotPills.push(`<span class="chip">${escapeHTML(labelFor(MOOD_OPTIONS, m))}</span>`);
@@ -506,9 +527,9 @@ function renderTodayView() {
         <h1 class="brand-title">bb<span class="brand-dot">.</span>flo</h1>
         <span class="date-subtitle">${escapeHTML(headerInfo.prefix)}</span>
       </div>
-      <button type="button" class="mode-pill ${isTTC ? 'ttc' : ''}" data-action="toggle-mode" aria-label="Switch tracking mode">
+      <button type="button" class="mode-pill ${pregnancy || isTTC ? 'ttc' : ''}" data-action="${pregnancy ? 'pregnancy-setup' : 'toggle-mode'}" aria-label="${pregnancy ? 'Edit pregnancy dates' : 'Switch tracking mode'}">
         <span class="mode-dot"></span>
-        <span>${isTTC ? 'TTC mode' : 'Track cycle'}</span>
+        <span>${pregnancy ? 'Pregnancy' : isTTC ? 'TTC mode' : 'Track cycle'}</span>
       </button>
     </header>
 
@@ -516,6 +537,7 @@ function renderTodayView() {
       ${weekDaysHTML}
     </section>
 
+    ${pregnancy ? pregnancyCard(pregnancy, selDate, entry) : `
     <section class="hero-card ${heroPhaseClass}">
       <div class="hero-ring-wrap">
         ${renderCycleRingSVG(analysis, dayInfo)}
@@ -539,6 +561,8 @@ function renderTodayView() {
       </button>
     </section>
 
+    `}
+    ${isTTC ? ttcCard(analysis, selDate, entry) : ''}
     ${showBackupBanner ? `
       <div class="banner">
         <div class="banner-text">
@@ -564,10 +588,12 @@ function renderTodayView() {
         ${entry.note ? `<p class="log-note-preview">"${escapeHTML(entry.note)}"</p>` : ''}
       ` : `
         <div class="chip-row">
+          ${pregnancy ? '' : `
           <button type="button" class="chip chip-quick" data-action="open-log" data-date="${selDate}" data-focus="flow">${icons.plus()} Flow / spotting</button>
           <button type="button" class="chip chip-quick" data-action="open-log" data-date="${selDate}" data-focus="mucus">${icons.plus()} Discharge</button>
+          `}
           <button type="button" class="chip chip-quick" data-action="open-log" data-date="${selDate}" data-focus="symptoms">${icons.plus()} Symptoms</button>
-          <button type="button" class="chip chip-quick" data-action="open-log" data-date="${selDate}" data-focus="intimacy">${icons.plus()} Intimacy</button>
+          ${pregnancy ? '' : `<button type="button" class="chip chip-quick" data-action="open-log" data-date="${selDate}" data-focus="intimacy">${icons.plus()} Intimacy</button>`}
           ${isTTC ? `<button type="button" class="chip chip-quick" data-action="open-log" data-date="${selDate}" data-focus="ttc">${icons.plus()} LH / Test</button>` : ''}
         </div>
       `}
@@ -587,11 +613,14 @@ function renderCalendarView() {
   const gridStart = addDays(firstOfMonth, -startDow);
   const cellCount = Math.ceil((startDow + totalDays) / 7) * 7;
 
+  const pregnancy = analysis.settings.pregnancy;
   const cellsHTML = Array.from({ length: cellCount }, (_, i) => {
     const d = addDays(gridStart, i);
     const { month, day } = parseISO(d);
     const info = getDayInfo(d, analysis);
     const classes = ['cal-cell'];
+    const pregnancyDay = pregnancy ? age(pregnancy, d) : null;
+    if (pregnancy?.due === d) classes.push('is-ovulation');
     if (month !== calMonth) classes.push('outside');
     if (d === today) classes.push('is-today');
     if (d === selDate) classes.push('is-selected');
@@ -613,7 +642,8 @@ function renderCalendarView() {
     return `
       <button type="button" class="${classes.join(' ')}" data-action="cal-select-date" data-date="${d}" aria-label="${escapeHTML(formatFullDate(d))}">
         <span class="cal-day-num">${day}</span>
-        <span class="cal-dots">${dots.join('')}</span>
+        <span class="cal-dots">${pregnancyDay && pregnancyDay.days >= 0 && d <= (pregnancy.due > today ? pregnancy.due : today) && pregnancyDay.days % 7 === 0
+          ? `<span class="week-label">${pregnancyDay.days / 7}w</span>` : ''}${dots.join('')}</span>
       </button>
     `;
   }).join('');
@@ -622,13 +652,16 @@ function renderCalendarView() {
   const selInfo = getDayInfo(selDate, analysis);
   const entry = selInfo.entry || {};
   const detailPills = [];
+  if (entry.vitamin) detailPills.push('<span class="chip sage">Prenatal vitamin</span>');
+  if (entry.weight) detailPills.push(`<span class="chip">${escapeHTML(entry.weight)}</span>`);
+  if (entry.doctor) detailPills.push('<span class="chip sage">Doctor’s notes</span>');
   if (entry.flow) detailPills.push(`<span class="chip rose">${escapeHTML(labelFor(FLOW_OPTIONS, entry.flow))}</span>`);
   if (entry.mucus) detailPills.push(`<span class="chip ${entry.mucus === 'egg_white' || entry.mucus === 'watery' ? 'sage' : ''}">${escapeHTML(labelFor(MUCUS_OPTIONS, entry.mucus))}</span>`);
   if (entry.intimacy) detailPills.push(`<span class="chip ${entry.intimacy === 'unprotected' ? 'honey' : ''}">${icons.heart()} ${escapeHTML(labelFor(INTIMACY_OPTIONS, entry.intimacy))}</span>`);
   if (entry.lhTest) detailPills.push(`<span class="chip sage">LH: ${escapeHTML(labelFor(LH_OPTIONS, entry.lhTest))}</span>`);
   if (entry.pregnancyTest) detailPills.push(`<span class="chip honey">Test: ${escapeHTML(labelFor(PREGNANCY_OPTIONS, entry.pregnancyTest))}</span>`);
   if (entry.bbt) detailPills.push(`<span class="chip sage">${escapeHTML(entry.bbt)}°${escapeHTML(analysis.settings.tempUnit)}</span>`);
-  (entry.symptoms || []).forEach((s) => detailPills.push(`<span class="chip">${escapeHTML(labelFor(SYMPTOM_OPTIONS, s))}</span>`));
+  (entry.symptoms || []).forEach((s) => detailPills.push(`<span class="chip">${escapeHTML(labelFor([...SYMPTOM_OPTIONS, ...PREGNANCY_SYMPTOMS], s))}</span>`));
   (entry.moods || []).forEach((m) => detailPills.push(`<span class="chip">${escapeHTML(labelFor(MOOD_OPTIONS, m))}</span>`));
 
   viewRoot.innerHTML = `
@@ -661,11 +694,13 @@ function renderCalendarView() {
       </div>
 
       <div class="cal-legend">
+        ${pregnancy ? '<span class="legend-item"><span class="legend-swatch ovulation"></span>Due date</span>' : `
         <span class="legend-item"><span class="legend-swatch period"></span>Period</span>
         <span class="legend-item"><span class="legend-swatch predicted"></span>Predicted</span>
         <span class="legend-item"><span class="legend-swatch fertile"></span>Fertile est.</span>
         <span class="legend-item"><span class="legend-swatch ovulation"></span>Ovulation est.</span>
         <span class="legend-item"><span class="legend-swatch spotting"></span>Spotting</span>
+        `}
       </div>
     </section>
 
@@ -674,7 +709,7 @@ function renderCalendarView() {
         <div>
           <h2 class="card-title">${escapeHTML(formatFullDate(selDate))}</h2>
           <div class="date-subtitle" style="margin-top: 2px;">
-            ${selInfo.cycleDay ? `Cycle Day ${selInfo.cycleDay} · ` : ''}${escapeHTML(selInfo.phaseLabel)}
+            ${pregnancy ? (selDate > today && selDate > pregnancy.due ? 'After due date' : age(pregnancy, selDate).label) : selInfo.cycleDay ? `Cycle Day ${selInfo.cycleDay} · ` : ''}${pregnancy ? '' : escapeHTML(selInfo.phaseLabel)}
           </div>
         </div>
         <button type="button" class="btn btn-primary btn-sm" data-action="open-log" data-date="${selDate}">
@@ -684,7 +719,7 @@ function renderCalendarView() {
       ${detailPills.length > 0 || entry.note ? `
         <div class="chip-row">${detailPills.join('')}</div>
         ${entry.note ? `<p class="log-note-preview">"${escapeHTML(entry.note)}"</p>` : ''}
-      ` : `<div class="date-subtitle">No symptoms or flow logged for this day.</div>`}
+      ` : `<div class="date-subtitle">Nothing logged for this day.</div>`}
     </section>
 
     ${analysis.predictedPeriods.length > 0 ? `
@@ -720,7 +755,7 @@ function renderCalendarView() {
 }
 
 function renderHistoryChartSVG(cycles, avgCycleLength) {
-  const completed = cycles.filter((c) => !c.isCurrent && c.cycleLength > 0).slice(-8);
+  const completed = cycles.filter((c) => !c.isCurrent && !c.pregnancyGap && c.cycleLength > 0).slice(-8);
   if (completed.length === 0) return '';
 
   const width = 340;
@@ -792,7 +827,7 @@ function renderHistoryView() {
             : c.isPossibleOutlier
               ? 'outlier'
               : '';
-          const badgeText = c.isCurrent
+          const badgeText = c.pregnancyGap ? 'Paused' : c.isCurrent
             ? `Day ${diffDays(c.start, getTodayISO()) + 1}`
             : `${c.cycleLength} days`;
           const dateRange = c.end
@@ -810,7 +845,7 @@ function renderHistoryView() {
                 </div>
                 <span class="cycle-badge ${badgeClass}">${escapeHTML(badgeText)}</span>
               </div>
-              ${!c.isCurrent ? `
+              ${c.pregnancyGap ? '<span class="date-subtitle">Pregnancy · excluded from averages</span>' : !c.isCurrent ? `
                 <div class="cycle-item-footer">
                   <span>${c.excluded ? 'Excluded from average' : 'Included in average'}</span>
                   <button type="button" class="cycle-toggle-btn" data-action="toggle-exclude-cycle" data-start="${c.start}">
@@ -884,6 +919,11 @@ function renderHistoryView() {
       <button type="button" class="card-action sage" data-action="go-math">See the math →</button>
     </header>
 
+    ${ttcHistory(analysis)}
+    ${analysis.settings.pregnancies.map(p => `<section class="card">
+      <h2 class="card-title">Pregnancy tracking</h2>
+      <p class="settings-row-desc">${formatFullDate(p.started)} – ${formatFullDate(p.ended)} · Logs saved in Calendar</p>
+    </section>`).join('')}
     <section class="stats-grid">
       <div class="stat-card">
         <span class="stat-label">Avg cycle</span>
@@ -1159,7 +1199,8 @@ function renderMathView() {
 function renderSettingsView() {
   const analysis = appState.analysis;
   const { settings } = appState.data;
-  const isTTC = settings.mode === 'ttc';
+  const pregnancy = settings.pregnancy;
+  const isTTC = !pregnancy && settings.mode === 'ttc';
   const logCount = Object.keys(appState.data.logs).length;
   const lastBackupText = settings.lastBackupAt
     ? `Last backup: ${new Date(settings.lastBackupAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`
@@ -1191,6 +1232,15 @@ function renderSettingsView() {
       <span class="date-subtitle">v${APP_VERSION}</span>
     </header>
 
+    ${pregnancy ? `
+      <div class="settings-group-label">Pregnancy</div>
+      <section class="card settings-btn-stack">
+        <h2 class="card-title">Due ${formatFullDate(pregnancy.due)}</h2>
+        <p class="settings-row-desc">Period and fertility predictions are paused. Update your due date if your care team changes it.</p>
+        <button class="btn btn-sage" data-action="pregnancy-setup">Edit pregnancy dates</button>
+        <button class="btn btn-secondary" data-action="stop-pregnancy">Stop pregnancy tracking</button>
+      </section>
+    ` : `
     <div class="settings-group-label">Mode</div>
     <section class="card">
       <div class="segmented">
@@ -1204,6 +1254,12 @@ function renderSettingsView() {
       </p>
     </section>
 
+    <section class="card settings-btn-stack">
+      ${isTTC ? `<label class="settings-row-title">Trying since
+        <input class="input-field" type="date" data-action="trying-since" max="${getTodayISO()}" value="${settings.ttcStart || getTodayISO()}">
+      </label><p class="settings-row-desc">Used for your TTC history. Adjust this if you started earlier.</p>` : ''}
+      <button class="btn btn-sage" data-action="pregnancy-setup">Set up pregnancy tracking</button>
+    </section>
     <div class="settings-group-label">Cycle Preferences</div>
     <section class="card">
       <div class="settings-row">
@@ -1293,6 +1349,7 @@ function renderSettingsView() {
       </p>
     </section>
 
+    `}
     <div class="settings-group-label">Backup & Privacy (On-Device)</div>
     <section class="card">
       <div class="settings-row" style="padding-top: 0;">
@@ -1316,7 +1373,7 @@ function renderSettingsView() {
       </div>
 
       <div class="settings-btn-stack" style="margin-top: 12px;">
-        <button type="button" class="btn btn-primary btn-full ${logCount === 0 ? 'is-disabled' : ''}" data-action="backup-json" aria-disabled="${logCount === 0 ? 'true' : 'false'}">
+        <button type="button" class="btn btn-primary btn-full" data-action="backup-json">
           ${icons.upload()} Back Up to Files (JSON)
         </button>
         <button type="button" class="btn btn-outline btn-full" data-action="trigger-restore">
@@ -1368,6 +1425,11 @@ function renderSettingsView() {
 
 function renderActiveView() {
   updateTabBar();
+  const p = appState.data.settings.pregnancy;
+  if (p && ['history', 'math'].includes(appState.tab)) {
+    viewRoot.innerHTML = pregnancySummary(p, appState.data.logs, appState.tab === 'math', PREGNANCY_SYMPTOMS);
+    return;
+  }
   if (appState.tab === 'today') renderTodayView();
   else if (appState.tab === 'calendar') renderCalendarView();
   else if (appState.tab === 'history') renderHistoryView();
@@ -1388,6 +1450,9 @@ function hasRecentPeriodBefore(dateISO, lookbackDays = 3) {
 function openLogSheet(dateISO, focusSection = null, presetFlow = null) {
   const existing = appState.data.logs[dateISO] || {};
   const draft = {
+    vitamin: !!existing.vitamin,
+    doctor: existing.doctor || '',
+    weight: existing.weight || '',
     flow: existing.flow || presetFlow || null,
     mucus: existing.mucus || null,
     intimacy: existing.intimacy || null,
@@ -1452,10 +1517,28 @@ function renderModal() {
     return;
   }
 
-  if (appState.modal.type === 'log') {
+  if (appState.modal.type === 'pregnancy') {
+    modalRoot.innerHTML = setupSheet(appState.analysis, appState.modal.positive);
+  } else if (appState.modal.type === 'log') {
     const { date, draft, showTTC, startOffsetDays, customStartDate } = appState.modal;
     const header = formatDayHeader(date);
     const unit = appState.data.settings.tempUnit || 'F';
+    const settings = appState.data.settings;
+    const pregnant = (settings.pregnancy && date >= addDays(settings.pregnancy.due, -280) && (!draft.flow || date >= settings.pregnancy.started)) ||
+      settings.pregnancies.some(p => date >= p.started && date < p.ended) ||
+      draft.symptoms.some(id => ['preg_spotting', 'preg_bleeding', 'aversions', 'vomiting'].includes(id)) && !draft.flow;
+    const testOptions = `
+              <div class="log-section">
+                <div class="log-section-head">
+                  <h3 class="log-section-title" style="color: var(--sage-deep);">Pregnancy test</h3>
+                </div>
+                <div class="pill-select-grid">
+                  ${PREGNANCY_OPTIONS.map((opt) => `
+                    <button type="button" class="pill-option ${draft.pregnancyTest === opt.id ? `selected ${opt.color === 'rose' ? 'rose' : opt.color === 'honey' ? 'honey' : ''}` : ''}" data-action="draft-toggle" data-field="pregnancyTest" data-value="${opt.id}">${opt.label}</button>
+                  `).join('')}
+                </div>
+              </div>
+    `;
     const isNewPeriodStart =
       isPeriodFlow(draft.flow) && !hasRecentPeriodBefore(date, 3);
 
@@ -1473,6 +1556,10 @@ function renderModal() {
         </div>
 
         <div class="sheet-body">
+          ${pregnant || showTTC || draft.vitamin ? `<label class="settings-row-title">
+            <input id="draft-vitamin" type="checkbox" ${draft.vitamin ? 'checked' : ''}> Prenatal vitamin taken
+          </label>` : ''}
+          ${pregnant ? '' : `
           <div class="log-section" data-section="flow">
             <div class="log-section-head">
               <h3 class="log-section-title">Bleeding & flow</h3>
@@ -1533,13 +1620,14 @@ function renderModal() {
             </div>
           </div>
 
+          `}
           <div class="log-section" data-section="symptoms">
             <div class="log-section-head">
               <h3 class="log-section-title">Symptoms</h3>
               <span class="log-section-hint">Tap all that apply</span>
             </div>
             <div class="pill-select-grid">
-              ${SYMPTOM_OPTIONS.map((opt) => `
+              ${(pregnant ? PREGNANCY_SYMPTOMS : SYMPTOM_OPTIONS).map((opt) => `
                 <button type="button" class="pill-option ${draft.symptoms.includes(opt.id) ? 'selected rose' : ''}" data-action="draft-multi" data-field="symptoms" data-value="${opt.id}">${opt.label}</button>
               `).join('')}
             </div>
@@ -1556,7 +1644,12 @@ function renderModal() {
             </div>
           </div>
 
-          ${showTTC ? `
+          ${pregnant ? `
+            ${testOptions}
+            <label class="log-section-title">Weight (optional)
+              <input id="draft-weight" class="input-field" maxlength="24" placeholder="Include lb or kg" value="${escapeHTML(draft.weight)}">
+            </label>
+          ` : showTTC ? `
             <div class="ttc-box" data-section="ttc">
               <div class="log-section">
                 <div class="log-section-head">
@@ -1570,16 +1663,7 @@ function renderModal() {
                 </div>
               </div>
 
-              <div class="log-section">
-                <div class="log-section-head">
-                  <h3 class="log-section-title" style="color: var(--sage-deep);">Pregnancy test</h3>
-                </div>
-                <div class="pill-select-grid">
-                  ${PREGNANCY_OPTIONS.map((opt) => `
-                    <button type="button" class="pill-option ${draft.pregnancyTest === opt.id ? `selected ${opt.color === 'rose' ? 'rose' : opt.color === 'honey' ? 'honey' : ''}` : ''}" data-action="draft-toggle" data-field="pregnancyTest" data-value="${opt.id}">${opt.label}</button>
-                  `).join('')}
-                </div>
-              </div>
+              ${testOptions}
 
               <div class="log-section">
                 <div class="log-section-head">
@@ -1597,6 +1681,14 @@ function renderModal() {
             </div>
           `}
 
+          ${!pregnant && draft.weight ? `<label class="log-section-title">Weight
+            <input id="draft-weight" class="input-field" maxlength="24" value="${escapeHTML(draft.weight)}">
+          </label>` : ''}
+          ${pregnant || showTTC || draft.doctor ? `
+            <label class="log-section-title">Doctor’s notes (optional)
+              <textarea id="draft-doctor" maxlength="2000" class="textarea-field" placeholder="Questions, results or next steps">${escapeHTML(draft.doctor)}</textarea>
+            </label>
+          ` : ''}
           <div class="log-section" data-section="note">
             <div class="log-section-head">
               <h3 class="log-section-title">Note</h3>
@@ -1679,7 +1771,7 @@ function renderModal() {
         </div>
         <div class="sheet-body">
           <p style="margin:0; font-size:14.5px; color: var(--text-secondary);">
-            Found <strong>${payload.logCount} logged ${payload.logCount === 1 ? 'day' : 'days'}</strong> in this backup file. How would you like to restore it?
+            Found <strong>${payload.logCount} logged ${payload.logCount === 1 ? 'day' : 'days'}</strong> in this backup file.${payload.settings.pregnancy ? ' Includes pregnancy tracking and your due date.' : ''} How would you like to restore it?
           </p>
           <div class="settings-btn-stack">
             <button type="button" class="btn btn-primary btn-full" data-action="confirm-restore" data-mode="merge">Merge with current data</button>
@@ -1700,6 +1792,12 @@ function renderModal() {
 
 function captureDraftTextFields() {
   if (!appState.modal || appState.modal.type !== 'log') return;
+  const vitamin = document.getElementById('draft-vitamin');
+  if (vitamin) appState.modal.draft.vitamin = vitamin.checked;
+  for (const key of ['doctor', 'weight']) {
+    const input = document.getElementById('draft-' + key);
+    if (input) appState.modal.draft[key] = input.value;
+  }
   const noteEl = document.getElementById('draft-note');
   const bbtEl = document.getElementById('draft-bbt');
   if (noteEl) appState.modal.draft.note = noteEl.value;
@@ -1709,10 +1807,6 @@ function captureDraftTextFields() {
 // ---------- Action Handlers ----------
 
 async function handleBackupJSON() {
-  if (Object.keys(appState.data.logs).length === 0) {
-    showToast('Log at least 1 day before backing up');
-    return;
-  }
   const payload = createBackupPayload(appState.data);
   const content = JSON.stringify(payload, null, 2);
   const result = await shareOrDownloadFile(
@@ -1768,11 +1862,72 @@ async function handleCopySummary() {
   showToast('Cycle summary copied');
 }
 
+function shouldOfferPregnancy(date, entry) {
+  const {settings, logs} = appState.data;
+  return !settings.pregnancy && date <= getTodayISO() &&
+    entry?.pregnancyTest === 'positive' && logs[date]?.pregnancyTest !== 'positive';
+}
+
+function offerPregnancy() {
+  appState.modal = { type: 'pregnancy', positive: true };
+  renderModal();
+}
+
 async function handleAction(el) {
   const action = el.getAttribute('data-action');
   if (!action) return;
 
+  const {settings, logs} = appState.data;
+  const today = getTodayISO();
   switch (action) {
+    case 'pregnancy-setup':
+      appState.modal = { type: 'pregnancy' };
+      renderModal();
+      break;
+    case 'save-pregnancy': {
+      const lmp = document.getElementById('preg-lmp').value;
+      const override = document.getElementById('preg-due').value;
+      const due = override || (validDate(lmp) && addDays(lmp, 280));
+      if (!validDate(due) || (lmp && (!validDate(lmp) || lmp > today || lmp >= due)) ||
+          diffDays(today, due) > 280 || diffDays(today, due) < -28) {
+        document.getElementById('preg-error').textContent =
+          'Check the dates. Enter a recent last period or a due date between four weeks ago and 40 weeks from today.';
+        return;
+      }
+      settings.pregnancy = {
+        lmp, due, confirmed: !!override, started: settings.pregnancy?.started || today,
+        cycleStart: settings.pregnancy?.cycleStart || appState.analysis.currentCycle?.start || null,
+      };
+      settings.onboarded = true;
+      await persist();
+      closeModal();
+      appState.selectedDate = today;
+      appState.tab = 'today';
+      renderActiveView();
+      viewRoot.scrollTop = 0;
+      break;
+    }
+    case 'stop-pregnancy': {
+      if (!settings.pregnancy || !window.confirm('Stop pregnancy tracking? Your logs and notes will stay in Calendar. Cycle predictions will resume after you log a new period.')) return;
+      settings.pregnancies = [...settings.pregnancies, {...settings.pregnancy, ended: today}];
+      settings.pregnancy = null;
+      settings.mode = 'track';
+      settings.ttcStart = null;
+      appState.selectedDate = today;
+      await persist();
+      renderActiveView();
+      break;
+    }
+    case 'vitamin': {
+      const date = el.getAttribute('data-date');
+      const entry = logs[date] || {};
+      const updated = cleanLogEntry({...entry, vitamin: !entry.vitamin});
+      if (updated) logs[date] = updated;
+      else delete logs[date];
+      await persist();
+      renderActiveView();
+      break;
+    }
     case 'select-date': {
       appState.selectedDate = el.getAttribute('data-date');
       renderTodayView();
@@ -1950,10 +2105,16 @@ async function handleAction(el) {
       // Save current day's edits before switching to adjacent day
       captureDraftTextFields();
       const cleaned = cleanLogEntry(appState.modal.draft);
+      const offer = shouldOfferPregnancy(appState.modal.date, cleaned);
       if (cleaned) appState.data.logs[appState.modal.date] = cleaned;
       else delete appState.data.logs[appState.modal.date];
       await persist();
 
+      if (offer) {
+        renderActiveView();
+        offerPregnancy();
+        return;
+      }
       const delta = Number(el.getAttribute('data-delta'));
       const nextDate = addDays(appState.modal.date, delta);
       appState.selectedDate = nextDate;
@@ -2009,6 +2170,7 @@ async function handleAction(el) {
       const customEl = document.getElementById('draft-period-start');
       const customStart = customEl ? customEl.value : appState.modal.customStartDate;
       const cleaned = cleanLogEntry(draft);
+      const offer = shouldOfferPregnancy(date, cleaned);
       if (cleaned) appState.data.logs[date] = cleaned;
       else delete appState.data.logs[date];
 
@@ -2037,9 +2199,11 @@ async function handleAction(el) {
       }
 
       await persist();
-      closeModal();
+      if (!offer) closeModal();
       renderActiveView();
-      if (backfillStart) {
+      if (offer) {
+        offerPregnancy();
+      } else if (backfillStart) {
         showToast(`Saved · Day 1 set to ${formatShortDate(backfillStart)}`);
       } else {
         showToast(cleaned ? `Saved · ${formatShortDate(date)}` : `Cleared · ${formatShortDate(date)}`);
@@ -2121,6 +2285,11 @@ async function handleAction(el) {
         };
       } else {
         appState.data.logs = { ...appState.data.logs, ...payload.logs };
+        if (!settings.pregnancy && payload.settings.pregnancy) settings.pregnancy = payload.settings.pregnancy;
+        settings.pregnancies = [...settings.pregnancies, ...payload.settings.pregnancies.filter(
+          p => !settings.pregnancies.some(old => old.started === p.started && old.ended === p.ended)
+        )];
+        if (!settings.ttcStart) settings.ttcStart = payload.settings.ttcStart;
         appState.data.settings.onboarded = true;
       }
       await persist();
@@ -2174,6 +2343,16 @@ document.addEventListener('click', (e) => {
 
 document.addEventListener('change', async (e) => {
   const target = e.target;
+  if (target.getAttribute('data-action') === 'trying-since') {
+    if (!validDate(target.value) || target.value > getTodayISO()) {
+      showToast('Choose today or an earlier date');
+      renderActiveView();
+      return;
+    }
+    appState.data.settings.ttcStart = target.value;
+    await persist();
+    return;
+  }
   if (target.getAttribute('data-action') === 'toggle-setting') {
     const key = target.getAttribute('data-key');
     appState.data.settings[key] = target.checked;
@@ -2243,6 +2422,10 @@ document.addEventListener(
 
 async function init() {
   appState.data = await loadState();
+  if (appState.data.settings.mode === 'ttc' && !appState.data.settings.ttcStart) {
+    ensureTryingDate();
+    await saveState(appState.data);
+  }
   if (!appState.data.settings.backupClockStartAt) {
     appState.data.settings.backupClockStartAt = new Date().toISOString();
     saveState(appState.data).catch(() => {});

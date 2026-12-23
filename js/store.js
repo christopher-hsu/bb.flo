@@ -3,6 +3,7 @@
  * Zero network calls. All data lives exclusively on the user's device.
  */
 
+import { validDate, validRecord } from './pregnancy.js';
 import { DEFAULT_SETTINGS } from './cycle.js';
 import { getTodayISO } from './utils.js';
 
@@ -12,7 +13,7 @@ const STORE_NAME = 'kv';
 const STATE_KEY = 'bb_flo_state';
 const LS_FALLBACK_KEY = 'bb_flo_state_v1';
 
-export const APP_VERSION = '1.0.0';
+export const APP_VERSION = '1.2.0';
 export const BACKUP_SCHEMA_VERSION = 1;
 
 function defaultState() {
@@ -79,6 +80,10 @@ function normalizeState(raw) {
   if (!Array.isArray(settings.excludedCycleStarts)) {
     settings.excludedCycleStarts = [];
   }
+  if (!validRecord(settings.pregnancy) || settings.pregnancy.ended) settings.pregnancy = null;
+  settings.pregnancies = Array.isArray(settings.pregnancies)
+    ? settings.pregnancies.filter(p => validRecord(p) && p.ended) : [];
+  if (!validDate(settings.ttcStart)) settings.ttcStart = null;
   const logs = raw.logs && typeof raw.logs === 'object' ? { ...raw.logs } : {};
   return { logs, settings };
 }
@@ -162,6 +167,9 @@ export async function saveState(state) {
 export function cleanLogEntry(entry) {
   if (!entry || typeof entry !== 'object') return null;
   const cleaned = {};
+  if (entry.vitamin === true) cleaned.vitamin = true;
+  if (typeof entry.doctor === 'string' && entry.doctor.trim()) cleaned.doctor = entry.doctor.trim().slice(0, 2000);
+  if (typeof entry.weight === 'string' && entry.weight.trim()) cleaned.weight = entry.weight.trim().slice(0, 24);
   if (entry.flow) cleaned.flow = entry.flow;
   if (entry.mucus) cleaned.mucus = entry.mucus;
   if (entry.intimacy) cleaned.intimacy = entry.intimacy;
@@ -224,13 +232,16 @@ export function validateBackupJSON(text) {
   const validSettings =
     data.settings && typeof data.settings === 'object' ? data.settings : {};
 
+  if (validSettings.pregnancy && !validRecord(validSettings.pregnancy)) {
+    return { ok: false, error: 'Please check the pregnancy dates in this backup.' };
+  }
   return {
     ok: true,
     payload: {
       app: data.app || 'bb.flo',
       exportedAt: data.exportedAt || null,
       logs: validLogs,
-      settings: validSettings,
+      settings: normalizeState({ settings: validSettings }).settings,
       logCount: Object.keys(validLogs).length,
     },
   };
