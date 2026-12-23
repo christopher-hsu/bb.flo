@@ -12,6 +12,7 @@ export const DEFAULT_SETTINGS = {
   defaultCycleLength: 28,
   defaultPeriodLength: 5,
   lutealLength: 14,
+  manualOverride: false, // true = use defaultCycleLength & defaultPeriodLength instead of rolling average
   postBirthControl: false,
   tempUnit: 'F', // 'F' | 'C'
   onboarded: false,
@@ -136,8 +137,10 @@ export function analyzeCycles(logs, settingsInput = {}, todayISO) {
   // Prefer up to the last 6 included completed cycles
   const recentForCycleAvg = includedCompleted.slice(-6);
 
+  const manualOverride = Boolean(settings.manualOverride);
+
   const avgCycleLength =
-    recentForCycleAvg.length > 0
+    !manualOverride && recentForCycleAvg.length > 0
       ? clamp(roundAvg(recentForCycleAvg.map((c) => c.cycleLength)), 18, 60)
       : clamp(Number(settings.defaultCycleLength) || 28, 18, 60);
 
@@ -152,7 +155,7 @@ export function analyzeCycles(logs, settingsInput = {}, todayISO) {
   // Period length average (from last 6 non-excluded cycles)
   const includedPeriods = cycles.filter((c) => !c.excluded).slice(-6);
   const avgPeriodLength =
-    includedPeriods.length > 0
+    !manualOverride && includedPeriods.length > 0
       ? clamp(roundAvg(includedPeriods.map((c) => c.periodLength)), 1, 10)
       : clamp(Number(settings.defaultPeriodLength) || 5, 1, 10);
 
@@ -267,7 +270,8 @@ export function analyzeCycles(logs, settingsInput = {}, todayISO) {
     includedPeriodsForAvg: includedPeriods,
     excludedCount: completedCycles.filter((c) => c.excluded).length,
     includedCompletedCount: recentForCycleAvg.length,
-    usingDefaults: recentForCycleAvg.length === 0,
+    manualOverride,
+    usingDefaults: !manualOverride && recentForCycleAvg.length === 0,
     avgCycleLength,
     avgPeriodLength,
     lutealLength,

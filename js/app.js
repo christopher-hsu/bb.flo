@@ -396,7 +396,9 @@ function renderTodayView() {
   // Footnote
   let footnote = '';
   if (analysis.currentCycle) {
-    if (analysis.usingDefaults) {
+    if (analysis.manualOverride) {
+      footnote = `Using manual override: ${analysis.avgCycleLength}d cycle · ${analysis.avgPeriodLength}d period`;
+    } else if (analysis.usingDefaults) {
       footnote = `Using ${analysis.avgCycleLength}d default cycle · Estimates refine as you log`;
     } else {
       const range =
@@ -954,7 +956,14 @@ function renderMathView() {
 
   // Step 2: Live average cycle equation
   let cycleEqHTML = '';
-  if (usingDefaults) {
+  if (analysis.manualOverride) {
+    cycleEqHTML = `
+      <div class="formula-box">
+        Manual override enabled in Settings:<br/>
+        <span class="formula-result">${avgCycleLength} days</span> (ignores rolling avg)
+      </div>
+    `;
+  } else if (usingDefaults) {
     cycleEqHTML = `
       <div class="formula-box">
         No completed cycles yet → using default:<br/>
@@ -975,7 +984,14 @@ function renderMathView() {
 
   // Step 3: Live average period equation
   let periodEqHTML = '';
-  if (includedPeriodsForAvg.length === 0) {
+  if (analysis.manualOverride) {
+    periodEqHTML = `
+      <div class="formula-box">
+        Manual override enabled in Settings:<br/>
+        <span class="formula-result">${avgPeriodLength} days</span>
+      </div>
+    `;
+  } else if (includedPeriodsForAvg.length === 0) {
     periodEqHTML = `
       <div class="formula-box">
         No logged periods yet → using default:<br/>
@@ -1160,12 +1176,21 @@ function renderSettingsView() {
     ? `Last backup: ${new Date(settings.lastBackupAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`
     : 'No backup saved yet';
 
-  const cyclePrefDesc = analysis.usingDefaults
-    ? 'In use until you complete 1 cycle'
-    : `Currently using your logged avg: ${analysis.avgCycleLength}d`;
-  const periodPrefDesc = analysis.includedPeriodsForAvg.length === 0
-    ? 'In use until you log a period'
-    : `Currently using your logged avg: ${analysis.avgPeriodLength}d`;
+  const hasLoggedCycles = analysis.includedCompletedCount > 0;
+  const hasLoggedPeriods = analysis.includedPeriodsForAvg.length > 0;
+  const showOverrideToggle = hasLoggedCycles || hasLoggedPeriods;
+  const manualOverride = Boolean(settings.manualOverride);
+
+  const cyclePrefDesc = manualOverride
+    ? 'Manual override active'
+    : hasLoggedCycles
+      ? `Calculated from ${analysis.includedCompletedCount} logged ${analysis.includedCompletedCount === 1 ? 'cycle' : 'cycles'}`
+      : 'Default until you complete 1 cycle';
+  const periodPrefDesc = manualOverride
+    ? 'Manual override active'
+    : hasLoggedPeriods
+      ? `Calculated from ${analysis.includedPeriodsForAvg.length} logged ${analysis.includedPeriodsForAvg.length === 1 ? 'period' : 'periods'}`
+      : 'Default until you log a period';
   const suggestTurnOffPostBC =
     settings.postBirthControl &&
     (analysis.includedCompletedCount >= 6 ||
@@ -1194,26 +1219,34 @@ function renderSettingsView() {
     <section class="card">
       <div class="settings-row">
         <div class="settings-row-info">
-          <span class="settings-row-title">Fallback cycle length</span>
-          <span class="settings-row-desc" ${!analysis.usingDefaults ? 'style="color: var(--sage-deep); font-weight: 600;"' : ''}>${escapeHTML(cyclePrefDesc)}</span>
+          <span class="settings-row-title">Cycle length</span>
+          <span class="settings-row-desc" ${!manualOverride && hasLoggedCycles ? 'style="color: var(--sage-deep); font-weight: 600;"' : ''}>${escapeHTML(cyclePrefDesc)}</span>
         </div>
-        <div class="stepper">
-          <button type="button" class="stepper-btn" data-action="step-setting" data-key="defaultCycleLength" data-delta="-1" aria-label="Decrease">−</button>
-          <span class="stepper-val">${settings.defaultCycleLength}d</span>
-          <button type="button" class="stepper-btn" data-action="step-setting" data-key="defaultCycleLength" data-delta="1" aria-label="Increase">+</button>
-        </div>
+        ${manualOverride || !hasLoggedCycles ? `
+          <div class="stepper">
+            <button type="button" class="stepper-btn" data-action="step-setting" data-key="defaultCycleLength" data-delta="-1" aria-label="Decrease">−</button>
+            <span class="stepper-val">${settings.defaultCycleLength}d</span>
+            <button type="button" class="stepper-btn" data-action="step-setting" data-key="defaultCycleLength" data-delta="1" aria-label="Increase">+</button>
+          </div>
+        ` : `
+          <span class="cycle-badge current" style="font-size: 14px; padding: 6px 13px;">${analysis.avgCycleLength}d</span>
+        `}
       </div>
 
       <div class="settings-row">
         <div class="settings-row-info">
-          <span class="settings-row-title">Fallback period length</span>
-          <span class="settings-row-desc" ${analysis.includedPeriodsForAvg.length > 0 ? 'style="color: var(--sage-deep); font-weight: 600;"' : ''}>${escapeHTML(periodPrefDesc)}</span>
+          <span class="settings-row-title">Period length</span>
+          <span class="settings-row-desc" ${!manualOverride && hasLoggedPeriods ? 'style="color: var(--sage-deep); font-weight: 600;"' : ''}>${escapeHTML(periodPrefDesc)}</span>
         </div>
-        <div class="stepper">
-          <button type="button" class="stepper-btn" data-action="step-setting" data-key="defaultPeriodLength" data-delta="-1" aria-label="Decrease">−</button>
-          <span class="stepper-val">${settings.defaultPeriodLength}d</span>
-          <button type="button" class="stepper-btn" data-action="step-setting" data-key="defaultPeriodLength" data-delta="1" aria-label="Increase">+</button>
-        </div>
+        ${manualOverride || !hasLoggedPeriods ? `
+          <div class="stepper">
+            <button type="button" class="stepper-btn" data-action="step-setting" data-key="defaultPeriodLength" data-delta="-1" aria-label="Decrease">−</button>
+            <span class="stepper-val">${settings.defaultPeriodLength}d</span>
+            <button type="button" class="stepper-btn" data-action="step-setting" data-key="defaultPeriodLength" data-delta="1" aria-label="Increase">+</button>
+          </div>
+        ` : `
+          <span class="cycle-badge current" style="font-size: 14px; padding: 6px 13px;">${analysis.avgPeriodLength}d</span>
+        `}
       </div>
 
       <div class="settings-row">
@@ -1257,8 +1290,17 @@ function renderSettingsView() {
           <button type="button" class="seg-btn ${settings.tempUnit === 'C' ? 'active' : ''}" data-action="set-temp-unit" data-unit="C">°C</button>
         </div>
       </div>
+
+      ${showOverrideToggle ? `
+        <div style="margin-top: 12px;">
+          <button type="button" class="btn ${manualOverride ? 'btn-sage' : 'btn-outline'} btn-full btn-sm" data-action="toggle-manual-override">
+            ${manualOverride ? 'Use automatic averages instead' : 'Override cycle & period lengths manually'}
+          </button>
+        </div>
+      ` : ''}
+
       <p class="settings-row-desc" style="margin: 10px 2px 0;">
-        Fallback lengths are only placeholders before you have logged history — your real averages always take over automatically. <strong>Luteal phase:</strong> most people leave this at <strong>14 days</strong> unless LH tests or BBT consistently show otherwise.
+        <strong>Luteal phase:</strong> most people leave this at <strong>14 days</strong> unless LH tests or BBT consistently show otherwise.
       </p>
     </section>
 
@@ -1759,6 +1801,23 @@ async function handleAction(el) {
       await persist();
       renderActiveView();
       showToast('Post-BC notes turned off');
+      break;
+    }
+    case 'toggle-manual-override': {
+      const next = !Boolean(appState.data.settings.manualOverride);
+      if (next) {
+        // Seed manual steppers with current calculated averages so the jump is smooth
+        if (appState.analysis.includedCompletedCount > 0) {
+          appState.data.settings.defaultCycleLength = appState.analysis.avgCycleLength;
+        }
+        if (appState.analysis.includedPeriodsForAvg.length > 0) {
+          appState.data.settings.defaultPeriodLength = appState.analysis.avgPeriodLength;
+        }
+      }
+      appState.data.settings.manualOverride = next;
+      await persist();
+      renderActiveView();
+      showToast(next ? 'Manual override enabled' : 'Using automatic averages');
       break;
     }
     case 'set-backup-reminder': {
